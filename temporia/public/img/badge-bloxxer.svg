@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Bloxxer badge</title>
+  <defs>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffec8b"/><stop offset=".35" stop-color="#ee8c28"/><stop offset="1" stop-color="#a5261d"/></linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#aebbc9"/><stop offset="1" stop-color="#596c82"/></linearGradient>
+  </defs>
+  <path d="m64 5 10 14 17-5 5 17 17 6-5 17 13 11-13 12 5 17-17 5-5 17-17-5-10 14-10-14-17 5-5-17-17-5 5-17L7 65l13-11-5-17 17-6 5-17 17 5Z" fill="url(#red)" stroke="#69221b" stroke-width="3"/>
+  <path d="M29 31 64 17 99 31 94 80 64 103 34 80Z" fill="#242f42" stroke="#ffe7a4" stroke-width="3"/>
+  <path d="m39 42 17-8 8 12 8-12 17 8-7 29-18 13-18-13Z" fill="url(#steel)" stroke="#edf3ff" stroke-width="2"/>
+  <path d="M48 48 58 53 64 46 70 53 80 48 75 67 64 76 53 67Z" fill="#c5362e" stroke="#61251f" stroke-width="1.5"/>
+  <rect x="21" y="84" width="86" height="24" rx="4" fill="#f7d56c" stroke="#55251e" stroke-width="3"/>
+  <text x="64" y="94" font-family="Arial,sans-serif" font-size="8" font-weight="900" text-anchor="middle" fill="#5b201b">250 KILLS</text>
+  <text x="64" y="104" font-family="Arial,sans-serif" font-size="10" font-weight="900" text-anchor="middle" fill="#5b201b">BLOXXER</text>
+</svg>
