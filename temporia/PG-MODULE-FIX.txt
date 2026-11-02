@@ -1,1 +1,0 @@
-The previous start.bat launched node server.js without installing npm dependencies. This updated start.bat checks for node_modules\pg and runs npm install if it is missing, then starts the server. Requires internet on first run.

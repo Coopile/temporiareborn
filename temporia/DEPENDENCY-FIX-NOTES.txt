@@ -1,5 +1,0 @@
-Fix for Error: Cannot find module 'pg'
-
-The package.json already declares pg. The dependency was not installed on this computer.
-Run INSTALL-AND-START.bat from this folder. It runs npm install and then npm start.
-Internet access is required for npm install. This does not change Neon or production data.
