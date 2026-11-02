@@ -1,0 +1,21 @@
+{
+  "serverRuntimeConfig": {
+    "backend": {}
+  },
+  "publicRuntimeConfig": {
+    "backend": {
+      "proxyEnabled": true,
+      "flags": {
+        "myAccountPage2016Enabled": true,
+        "catalogGenreFilterSupported": true,
+        "catalogPageLimit": 28,
+        "catalogSaleCountVisibleFromDetailsEndpoint": false,
+        "catalogDetailsPageResellerLimit": 10,
+        "avatarPageInventoryLimit": 10,
+        "requireLoginThroughCookie": false
+      },
+      "baseUrl": "http://localhost:5000",
+      "apiFormat": "http://localhost:5000/apisite/{0}{1}"
+    }
+  }
+}
