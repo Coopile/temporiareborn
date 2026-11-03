@@ -24,6 +24,9 @@ ENV DOTNET_RUNNING_IN_CONTAINER=true
 # Published application, including the referenced Roblox projects.
 COPY --from=build /app/publish/ ./
 
+# Supply the required application configuration file.
+COPY --from=build /source/services/Roblox/Roblox.Website/appsettings.example.json /app/appsettings.json
+
 # Runtime content paths used by Program.cs / appsettings.json.
 COPY --from=build /source/services/api/public/ /app/data/public/
 COPY --from=build /source/services/Roblox/Roblox.Libraries/Templates/ /app/data/xml-templates/
@@ -49,5 +52,4 @@ EXPOSE 10000
 
 # Render provides PORT at runtime. The Program.cs PORT binding change
 # should be present in the committed source; ASPNETCORE_URLS is a 10000 fallback.
-COPY --from=build /source/services/Roblox/Roblox.Website/appsettings.example.json /app/appsettings.json
 ENTRYPOINT ["/bin/sh", "-c", "mkdir -p /var/data/storage/asset /var/data/thumbnails /var/data/group-icons /app/data/public/images/thumbnails /app/data/public/images/groups /app/data/economy-chat /app/data/rcc-service && exec dotnet Roblox.Website.dll"]
