@@ -1,14 +1,14 @@
+# syntax=docker/dockerfile:1.7
 # ECSR / Temporia .NET backend for Render.
 # Build context must be the repository root.
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /source
 
-# The backend references multiple projects under services/Roblox,
-# so the repository root must be available as the build context.
 COPY . .
 
 RUN dotnet restore "services/Roblox/Roblox.Website/Roblox.Website.csproj"
+
 RUN dotnet publish "services/Roblox/Roblox.Website/Roblox.Website.csproj" \
     --configuration Release \
     --output /app/publish \
@@ -21,21 +21,84 @@ ENV ASPNETCORE_ENVIRONMENT=Production
 ENV ASPNETCORE_URLS=http://0.0.0.0:10000
 ENV DOTNET_RUNNING_IN_CONTAINER=true
 
-# Published application, including the referenced Roblox projects.
 COPY --from=build /app/publish/ ./
 
-# Supply the required application configuration file.
-COPY --from=build /source/services/Roblox/Roblox.Website/appsettings.json /app/appsettings.json
+# Generate appsettings.json inside the container.
+RUN <<'EOF_CONFIG'
+cat > /app/appsettings.json <<'JSON_CONFIG'
+{
+  "Urls": "http://127.0.0.1:5000",
+  "Logging": {
+    "LogLevel": {
+      "Default": "Warning",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "Twitter": {
+    "ApiKey": "SET_IN_RENDER_ENVIRONMENT",
+    "ApiKeySecret": "SET_IN_RENDER_ENVIRONMENT",
+    "Bearer": "SET_IN_RENDER_ENVIRONMENT"
+  },
+  "PackageShirtAssetId": -1,
+  "PackagePantsAssetId": -1,
+  "SignupAssetIds": [],
+  "SignupAvatarAssetIds": [],
+  "CdnBaseUrl": "",
+  "BaseUrl": "http://economysimulator.com",
+  "Authorization": "SET_IN_RENDER_ENVIRONMENT",
+  "Postgres": "SET_IN_RENDER_ENVIRONMENT",
+  "Redis": "SET_IN_RENDER_ENVIRONMENT",
+  "AssetValidation": {
+    "BaseUrl": "http://localhost:4300",
+    "Authorization": "SET_IN_RENDER_ENVIRONMENT"
+  },
+  "Render": {
+    "BaseUrl": "ws://localhost:3189",
+    "Authorization": "SET_IN_RENDER_ENVIRONMENT"
+  },
+  "GameServerAuthorization": "SET_IN_RENDER_ENVIRONMENT",
+  "OwnerUserId": [1, 12, 16, 74],
+  "HCaptcha": {
+    "Public": "10000000-ffff-ffff-ffff-000000000001",
+    "Private": "SET_IN_RENDER_ENVIRONMENT"
+  },
+  "BotAuthorization": "SET_IN_RENDER_ENVIRONMENT",
+  "RccAuthorization": "SET_IN_RENDER_ENVIRONMENT",
+  "InfluxDB": {
+    "Website": {
+      "BaseUrl": "https://influx.roblox.com",
+      "Authorization": "SET_IN_RENDER_ENVIRONMENT"
+    }
+  },
+  "Directories": {
+    "Storage": "/var/data/storage/",
+    "Asset": "/var/data/storage/asset/",
+    "Public": "/app/data/public/",
+    "Thumbnails": "/var/data/thumbnails/",
+    "GroupIcons": "/var/data/group-icons/",
+    "XmlTemplates": "/app/data/xml-templates/",
+    "JsonData": "/app/data/json/",
+    "AdminBundle": "/app/data/admin/",
+    "EconomyChatBundle": "/app/data/economy-chat/",
+    "RCCLuaScripts": "/app/data/rcc-lua/",
+    "RCCService": "/app/data/rcc-service/"
+  },
+  "Jwt": {
+    "Sessions": "SET_IN_RENDER_ENVIRONMENT"
+  },
+  "AllowedHosts": "*"
+}
+JSON_CONFIG
+EOF_CONFIG
 
-# Runtime content paths used by Program.cs / appsettings.json.
+# Copy required runtime content.
 COPY --from=build /source/services/api/public/ /app/data/public/
 COPY --from=build /source/services/Roblox/Roblox.Libraries/Templates/ /app/data/xml-templates/
 COPY --from=build /source/services/Roblox/Roblox.Libraries/Json/ /app/data/json/
 COPY --from=build /source/services/admin/public/ /app/data/admin/
 COPY --from=build /source/services/Roblox/Roblox.Rendering/internalscripts/ /app/data/rcc-lua/
 
-# Override Windows paths from the original appsettings.json with Linux paths.
-# The /var/data paths are intended for a Render Persistent Disk mounted at /var/data.
+# Runtime directory configuration.
 ENV Directories__Storage=/var/data/storage/
 ENV Directories__Asset=/var/data/storage/asset/
 ENV Directories__Public=/app/data/public/
@@ -50,6 +113,4 @@ ENV Directories__RCCService=/app/data/rcc-service/
 
 EXPOSE 10000
 
-# Render provides PORT at runtime. The Program.cs PORT binding change
-# should be present in the committed source; ASPNETCORE_URLS is a 10000 fallback.
 ENTRYPOINT ["/bin/sh", "-c", "mkdir -p /var/data/storage/asset /var/data/thumbnails /var/data/group-icons /app/data/public/images/thumbnails /app/data/public/images/groups /app/data/economy-chat /app/data/rcc-service && exec dotnet Roblox.Website.dll"]
