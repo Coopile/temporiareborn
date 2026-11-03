@@ -25,7 +25,7 @@ ENV DOTNET_RUNNING_IN_CONTAINER=true
 COPY --from=build /app/publish/ ./
 
 # Supply the required application configuration file.
-COPY --from=build /source/services/Roblox/Roblox.Website/appsettings.example.json /app/appsettings.json
+COPY --from=build /source/services/Roblox/Roblox.Website/appsettings.json /app/appsettings.json
 
 # Runtime content paths used by Program.cs / appsettings.json.
 COPY --from=build /source/services/api/public/ /app/data/public/
