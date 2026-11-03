@@ -1,0 +1,272 @@
+/* Temporia theme — green 2016-inspired skin */
+:root {
+  --temporia-green: #278447;
+  --temporia-green-dark: #1f6d38;
+  --temporia-green-deep: #18562d;
+  --temporia-green-soft: #eaf5ed;
+  --temporia-border: #d9e7dc;
+  --temporia-text: #26352a;
+  --bs-primary: #278447;
+  --bs-link-color: #267a43;
+  --bs-link-hover-color: #18562d;
+}
+
+html, body {
+  background-color: #f6f9f6 !important;
+  color: var(--temporia-text);
+}
+
+html a, p > a, a, .fake-link {
+  color: #267a43;
+}
+html a:hover, p > a:hover, a:hover, .fake-link:hover {
+  color: #18562d;
+}
+
+/* Site header */
+.navbar-wrapper-main .navbar.fixed-top {
+  background: #278447 !important;
+  border-bottom: 3px solid #18562d;
+  box-shadow: 0 2px 9px rgba(20, 61, 34, .18);
+}
+.navbar-wrapper-main .navbar .nav-link,
+.navbar-wrapper-main .navbar a,
+.navbar-wrapper-main .navbar p {
+  color: #fff;
+}
+.navbar-wrapper-main .navbar .nav-link:hover,
+.navbar-wrapper-main .navbar a:hover {
+  color: #fff;
+  background: rgba(255,255,255,.13);
+  border-radius: 4px;
+}
+.temporia-logo-column {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  max-width: 165px;
+}
+.temporia-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff !important;
+  font-weight: 800;
+  font-size: 23px;
+  line-height: 1;
+  letter-spacing: -.65px;
+  white-space: nowrap;
+  text-decoration: none !important;
+}
+.temporia-brand:hover { color: #fff !important; opacity: .94; }
+.temporia-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  color: #1f6d38;
+  background: #f1fff4;
+  border: 1px solid rgba(255,255,255,.72);
+  font-size: 20px;
+  font-weight: 900;
+  box-shadow: 0 1px 3px rgba(0,0,0,.14);
+}
+.temporia-mobile-menu { display: none; }
+
+/* Green primary actions and form focus states */
+.btn-primary, .btn-success {
+  --bs-btn-bg: #278447;
+  --bs-btn-border-color: #1f6d38;
+  --bs-btn-hover-bg: #1f6d38;
+  --bs-btn-hover-border-color: #18562d;
+  --bs-btn-active-bg: #18562d;
+  --bs-btn-active-border-color: #124323;
+  background-color: #278447;
+  border-color: #1f6d38;
+}
+.btn-primary:hover, .btn-success:hover { background-color: #1f6d38; border-color: #18562d; }
+.form-control:focus, input:focus, textarea:focus, select:focus {
+  border-color: #76b68a !important;
+  box-shadow: 0 0 0 .2rem rgba(39,132,71,.16) !important;
+  outline-color: #76b68a;
+}
+
+/* Page surfaces */
+.card, .modal-content, .dropdown-menu {
+  border-color: var(--temporia-border);
+}
+.card-header, .modal-header {
+  border-bottom-color: var(--temporia-border);
+}
+hr { border-color: #dce8df; opacity: 1; }
+
+/* Footer */
+footer { margin-top: 24px; }
+
+@media (max-width: 991px) {
+  .temporia-brand { font-size: 21px; }
+  .temporia-logo-column { max-width: 100%; }
+  .temporia-mobile-menu {
+    display: block;
+    width: 28px;
+    height: 30px;
+    margin-right: 9px;
+    color: #fff;
+    cursor: pointer;
+  }
+}
+
+
+/* Temporia layout corrections: stable spacing at desktop and mobile widths. */
+.temporia-nav-layout {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  width: 100%;
+  padding: 6px 12px !important;
+}
+.temporia-nav-left {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 16px;
+}
+.temporia-nav-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 185px;
+  min-width: 150px;
+}
+.temporia-logo-column {
+  display: flex !important;
+  align-items: center;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  max-width: none !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  white-space: nowrap;
+}
+.temporia-brand { font-size: 22px; }
+.temporia-navigation-links {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  max-width: none !important;
+  padding: 0 !important;
+}
+.temporia-navigation-links .row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  margin: 0;
+}
+.temporia-navigation-links .row > div {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 0 9px;
+}
+.temporia-navigation-links a { white-space: nowrap; }
+.temporia-search {
+  flex: 1 1 260px;
+  min-width: 170px;
+  max-width: 420px;
+  padding: 0 !important;
+}
+.temporia-nav-right > .row { width: 100%; margin: 0; }
+.temporia-nav-right .col-6 { padding-left: 4px; padding-right: 4px; }
+
+.temporia-login-page {
+  max-width: 1080px !important;
+  min-height: 0 !important;
+  padding: 42px 20px 30px;
+}
+.temporia-login-page > .row {
+  align-items: stretch;
+  margin: 0;
+  padding: 28px 24px;
+  background: #fff;
+  border: 1px solid var(--temporia-border);
+  border-radius: 10px;
+  box-shadow: 0 5px 20px rgba(24, 86, 45, .07);
+}
+.temporia-login-page .divider-right {
+  border-right: 1px solid #dce8df;
+  padding: 8px 34px 18px 18px;
+}
+.temporia-login-page .divider-right h1 {
+  margin: 0 0 22px;
+  color: #26352a;
+  font-size: 32px;
+  font-weight: 600;
+}
+.temporia-login-page .divider-right input.form-control {
+  min-height: 42px;
+  border: 1px solid #cbd8ce;
+  border-radius: 5px;
+}
+.temporia-login-page .divider-right .temporia-login-area,
+.temporia-login-page .divider-right .row { max-width: 100%; }
+.temporia-login-page .divider-right textarea { min-height: 120px; }
+.temporia-login-page .divider-right .btn,
+.temporia-login-page .btn { border-radius: 5px; }
+.temporia-login-page .divider-right .sign-in-button,
+.temporia-login-page .divider-right button { min-width: 118px; }
+.temporia-login-page .divider-right + div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 28px;
+  text-align: center;
+}
+.temporia-login-page .divider-bottom { margin-top: 24px !important; }
+
+@media (max-width: 1250px) {
+  .temporia-nav-layout { gap: 10px; }
+  .temporia-nav-left { gap: 8px; }
+  .temporia-navigation-links .row > div { padding-left: 6px; padding-right: 6px; }
+  .temporia-nav-right { flex-basis: 165px; }
+}
+@media (max-width: 991px) {
+  .temporia-nav-layout { flex-wrap: wrap; gap: 5px 10px; }
+  .temporia-nav-left { flex-wrap: wrap; width: 100%; }
+  .temporia-navigation-links { flex: 1 1 auto !important; }
+  .temporia-navigation-links .row { justify-content: space-around; }
+  .temporia-navigation-links .row > div { padding-left: 4px; padding-right: 4px; }
+  .temporia-search { order: 3; flex: 1 0 100%; max-width: none; }
+  .temporia-nav-right { flex: 1 0 100%; min-width: 0; }
+  .temporia-login-page { padding: 24px 12px; }
+  .temporia-login-page > .row { padding: 20px 14px; }
+  .temporia-login-page .divider-right {
+    border-right: 0;
+    border-bottom: 1px solid #dce8df;
+    padding: 8px 8px 24px;
+  }
+  .temporia-login-page .divider-right + div { padding: 24px 8px 8px; }
+}
+
+.temporia-auth-links {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 28px;
+  width: 100%;
+  white-space: nowrap;
+}
+.temporia-auth-links a {
+  color: #fff !important;
+  font-size: 16px;
+  text-decoration: none !important;
+}
+.temporia-auth-links a:hover {
+  color: #fff !important;
+  text-decoration: underline !important;
+}
+@media (max-width: 991px) {
+  .temporia-auth-links { gap: 20px; }
+}
