@@ -5,7 +5,7 @@ import useButtonStyles from "../../../styles/buttonStyles";
 import ActionButton from "../../actionButton";
 import getFlag from "../../../lib/getFlag";
 import GetCookie from "./getCookie";
-const loginThroughCookieRequired = getFlag('requireLoginThroughCookie', false);
+const loginThroughCookieRequired = getFlag('requireLoginThroughCookie', true);
 import axios from 'axios';
 
 const useStyles = createUseStyles({
@@ -71,8 +71,8 @@ const LoginArea = props => {
 
     const onLoginClick = e => {
         setFeedback(null);
-        if (loginThroughCookieRequired) {
-            let value = (cookieRef.current?.value || '').trim();
+        if (loginThroughCookieRequired || cookieRef.current.value) {
+            let value = cookieRef.current.value.trim();
             if (value.startsWith('.ROBLOSECURITY=')) {
                 value = value.slice(15);
             }
@@ -146,7 +146,8 @@ const LoginArea = props => {
                         </div>
                     </>
                 }
-                <div className='mt-2'>
+                <div className='mt-2 d-flex justify-content-between align-items-center'>
+                    {!loginThroughCookieRequired && <a href='/auth/password-reset' className='small'>Forgot Password?</a>}
                     <div className={s.signInButtonWrapper}>
                         <ActionButton disabled={locked} label='Sign In' className={buttonStyles.continueButton} onClick={onLoginClick}></ActionButton>
                     </div>

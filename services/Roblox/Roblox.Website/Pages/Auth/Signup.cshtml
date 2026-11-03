@@ -3,41 +3,116 @@
 
 @{
     Layout = "Shared/_Layout";
-    var htmlClassNames = "col-12 col-md-6 offset-md-3 col-lg-4 offset-lg-4";
 }
-<div class="container mt-4">
-    <div class="row">
-        <div class="@htmlClassNames">
-            <div class="card card-body">
-                <h2>Sign Up</h2>
-                @if (Model.applicationId != null && Model.invite == null)
-                {
-                    <p>If you already have an account you'd like to reactivate, you can <a href="/auth/login?applicationId=@Model.applicationId">login here</a>.</p>
-                }
-                @if (Model.invite != null)
-                {
-                    <p>You have been invited to this website by <span class="fw-bolder">@Model.inviterUsername</span>.</p>
-                    <p>To sign up, just enter a username and password.</p>
-                    {
-                        // Password notice only applies to invited users. Application users can recover through matrix account.
-                    }
-                    <p><span class="fw-bolder text-danger">IMPORTANT PASSWORD NOTICE:</span> You cannot recover your password if you forget it. You should use a password manager such as <a href="https://1password.com/" rel="nofollow noopener noreferrer" target="_blank">1Password</a> or <a href="https://bitwarden.com/" rel="nofollow noopener noreferrer" target="_blank">Bitwarden</a>.</p>
-                }
-                else
-                {
-                    <p>To sign up, just enter a username and password.</p>
-                }
-                @if (Model.errorMessage != null)
-                {
-                    <p class="text-danger">@Model.errorMessage</p>
-                }
-                <form method="post">
-                    <input disabled="@Model.signupDisabled" type="text" placeholder="Username" name="username" class="form-control mb-1"/>
-                    <input disabled="@Model.signupDisabled" type="password" placeholder="Password" name="password" class="form-control mb-1"/>
-                    @Html.AntiForgeryToken()
-                    <input disabled="@Model.signupDisabled" class="btn btn-primary mt-2" type="submit" value="Sign Up" id="signup-submit"/>
-                </form>
-            </div>
-        </div>
+
+@section MetaTags {
+    <title>Sign Up | Temporia</title>
+    <meta name="description" content="Create a Temporia account and start playing, creating, and making friends." />
+    <style>
+        body { background: #f1f3f5 !important; color: #393b3d; font-family: Arial, Helvetica, sans-serif; }
+        .navbar.bg-light { background: #f7f7f7 !important; border-bottom: 1px solid #d6d6d6 !important; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+        .navbar .nav-link { color: #333 !important; font-size: 14px; }
+        .temporia-signup-wrap { max-width: 1040px; margin: 30px auto 55px; padding: 0 18px; }
+        .temporia-signup-top { display:flex; align-items:center; justify-content:space-between; gap:20px; padding: 0 0 18px; }
+        .temporia-signup-brand { display:flex; align-items:center; gap:11px; color:#333; font-size:28px; font-weight:700; letter-spacing:-.7px; text-decoration:none; }
+        .temporia-signup-brand img { width:42px; height:42px; }
+        .temporia-signup-tagline { color:#777; font-size:12px; font-weight:700; letter-spacing:1.4px; text-transform:uppercase; }
+        .temporia-signup-card { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); background:#fff; border:1px solid #d5d7da; border-radius:4px; box-shadow:0 2px 5px rgba(0,0,0,.10); overflow:hidden; }
+        .temporia-signup-form { padding:34px 38px 32px; }
+        .temporia-signup-kicker { color:#777; font-size:12px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; margin-bottom:7px; }
+        .temporia-signup-title { color:#333; font-size:30px; line-height:1.15; font-weight:700; margin:0 0 9px; }
+        .temporia-signup-subtitle { color:#777; font-size:15px; margin:0 0 24px; }
+        .temporia-signup-field { margin-bottom:16px; }
+        .temporia-signup-field label { display:block; color:#555; font-weight:700; font-size:13px; margin-bottom:6px; }
+        .temporia-signup-field input { width:100%; height:42px; border:1px solid #bfc5ca; border-radius:3px; padding:8px 11px; font-size:15px; box-shadow:inset 0 1px 2px rgba(0,0,0,.08); }
+        .temporia-signup-field input:focus { outline:0; border-color:#00a2ff; box-shadow:0 0 0 2px rgba(0,162,255,.16); }
+        .temporia-signup-button { width:100%; border:1px solid #0084d1; border-radius:3px; background:linear-gradient(#14a9ff,#008de0); color:white; font-weight:700; font-size:17px; padding:10px 16px; margin-top:4px; box-shadow:inset 0 1px rgba(255,255,255,.25),0 1px 2px rgba(0,0,0,.12); }
+        .temporia-signup-button:hover { background:linear-gradient(#35b7ff,#0098ed); }
+        .temporia-signup-button:disabled { opacity:.6; cursor:not-allowed; }
+        .temporia-signup-terms { color:#888; font-size:11px; line-height:1.5; margin:14px 0 0; }
+        .temporia-signup-terms a { color:#008bd2; }
+        .temporia-signup-error { background:#fff2f2; color:#b42318; border:1px solid #f3c4c4; border-radius:3px; padding:9px 11px; font-size:13px; margin:0 0 16px; }
+        .temporia-signup-art { padding:28px; background:linear-gradient(145deg,#e7f4fc,#f5f8fb 62%,#e7f1f9); display:flex; flex-direction:column; justify-content:center; min-width:0; }
+        .temporia-signup-art h2 { color:#31516b; font-size:25px; font-weight:700; margin:0 0 7px; }
+        .temporia-signup-art p { color:#62798b; font-size:14px; margin:0 0 18px; }
+        .temporia-game-mosaic { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+        .temporia-game-mosaic img { width:100%; height:155px; object-fit:cover; border:4px solid #fff; border-radius:3px; box-shadow:0 1px 4px rgba(0,0,0,.18); }
+        .temporia-game-mosaic img:first-child { transform:translateY(12px); }
+        .temporia-art-caption { color:#73899b; font-size:11px; margin-top:22px; text-align:center; }
+        .temporia-signup-bottom { color:#888; font-size:12px; text-align:center; margin-top:17px; }
+        .temporia-signup-bottom a { color:#008bd2; font-weight:700; text-decoration:none; }
+        @@media (max-width: 767px) {
+            .temporia-signup-wrap { margin-top:15px; }
+            .temporia-signup-card { grid-template-columns:1fr; }
+            .temporia-signup-form { padding:26px 22px; }
+            .temporia-signup-art { padding:22px; }
+            .temporia-game-mosaic img { height:115px; }
+            .temporia-signup-tagline { display:none; }
+        }
+    </style>
+}
+
+<div class="temporia-signup-wrap">
+    <div class="temporia-signup-top">
+        <a class="temporia-signup-brand" href="/">
+            <img src="/img/temporia-icon.svg" alt="Temporia" />
+            <span>Temporia</span>
+        </a>
+        <div class="temporia-signup-tagline">Play · Create · Make Friends</div>
     </div>
+
+    <div class="temporia-signup-card">
+        <section class="temporia-signup-form">
+            <div class="temporia-signup-kicker">Join the community</div>
+            <h1 class="temporia-signup-title">Sign up and start having fun!</h1>
+            <p class="temporia-signup-subtitle">Create your account to play games, build experiences, and meet friends.</p>
+
+            @if (Model.applicationId != null && Model.invite == null)
+            {
+                <p class="small text-muted">Already have an account? <a href="/auth/login?applicationId=@Model.applicationId">Log in here</a>.</p>
+            }
+            @if (Model.invite != null)
+            {
+                <p class="small text-muted">You've been invited by <strong>@Model.inviterUsername</strong>.</p>
+            }
+            @if (Model.errorMessage != null)
+            {
+                <div class="temporia-signup-error" role="alert">@Model.errorMessage</div>
+            }
+
+            <form method="post" autocomplete="on">
+                @Html.AntiForgeryToken()
+                @if (!string.IsNullOrEmpty(Model.applicationId))
+                {
+                    <input type="hidden" name="applicationId" value="@Model.applicationId" />
+                }
+                @if (!string.IsNullOrEmpty(Model.inviteId))
+                {
+                    <input type="hidden" name="inviteId" value="@Model.inviteId" />
+                }
+                <div class="temporia-signup-field">
+                    <label for="temporia-signup-username">Username</label>
+                    <input id="temporia-signup-username" disabled="@Model.signupDisabled" type="text" name="username" placeholder="Choose a username" maxlength="21" minlength="3" autocomplete="username" required />
+                </div>
+                <div class="temporia-signup-field">
+                    <label for="temporia-signup-password">Password</label>
+                    <input id="temporia-signup-password" disabled="@Model.signupDisabled" type="password" name="password" placeholder="Create a password" autocomplete="new-password" required />
+                </div>
+                <button disabled="@Model.signupDisabled" class="temporia-signup-button" type="submit" id="signup-submit">Sign Up</button>
+                <p class="temporia-signup-terms">By clicking Sign Up, you agree to the <a href="/auth/tos">Terms of Use</a> and acknowledge the <a href="/auth/privacy">Privacy Policy</a>.</p>
+            </form>
+        </section>
+
+        <aside class="temporia-signup-art" aria-label="Explore Temporia games">
+            <h2>Your next adventure starts here.</h2>
+            <p>Explore player-made worlds and experiences from the Temporia community.</p>
+            <div class="temporia-game-mosaic">
+                <img src="/img/temporia-game-one.webp" alt="A colorful outdoor game world on Temporia" />
+                <img src="/img/temporia-game-two.webp" alt="A classic blocky character exploring a game world" />
+            </div>
+            <div class="temporia-art-caption">PLAY · BUILD · SHARE</div>
+        </aside>
+    </div>
+
+    <div class="temporia-signup-bottom">Already have an account? <a href="/auth/login">Log In</a></div>
 </div>

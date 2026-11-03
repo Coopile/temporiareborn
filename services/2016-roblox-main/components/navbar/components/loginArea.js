@@ -34,21 +34,37 @@ const LoginArea = props => {
   const s = useLoginAreaStyles();
   const loginModalStore = LoginModalStore.useContainer();
 
-  return <div className='temporia-auth-links'>
-    <a className={s.link} href='/auth/signup'>Sign Up</a>
-    <a className={s.link} onClick={(e) => {
-      e.preventDefault();
-      if (getFlag('requireLoginThroughCookie', false)) {
-        if (getFlag('clientSideRenderingEnabled', false)) {
-          Router.push('/login');
-        } else {
-          window.location.href = '/login';
-        }
-        return;
-      }
-      loginModalStore.setOpen(!loginModalStore.open);
-    }}>Login</a>
-    {loginModalStore.open && <LoginModal></LoginModal>}
+  return <div className='row'>
+    <div className='col-6 offset-6'>
+      <div className='row'>
+        <div className='col-6'>
+          <p className={s.text}>
+            <a className={s.link} href="/auth/signup">
+              Sign Up
+            </a>
+          </p>
+        </div>
+        <div className='col-6'>
+          <p className={s.text}>
+            <a className={s.link} onClick={(e) => {
+              e.preventDefault();
+              if (getFlag('requireLoginThroughCookie', true)) {
+                if (getFlag('clientSideRenderingEnabled', false)) {
+                  Router.push('/login');
+                }else{
+                  window.location.href = '/login';
+                }
+                return;
+              }
+              loginModalStore.setOpen(!loginModalStore.open);
+            }}>
+              Login
+            </a>
+          </p>
+          {loginModalStore.open && <LoginModal></LoginModal>}
+        </div>
+      </div>
+    </div>
   </div>
 }
 
