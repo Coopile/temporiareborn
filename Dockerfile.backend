@@ -97,6 +97,7 @@ COPY --from=build /source/services/Roblox/Roblox.Libraries/Templates/ /app/data/
 COPY --from=build /source/services/Roblox/Roblox.Libraries/Json/ /app/data/json/
 COPY --from=build /source/services/admin/public/ /app/data/admin/
 COPY --from=build /source/services/Roblox/Roblox.Rendering/internalscripts/ /app/data/rcc-lua/
+COPY --from=build /source/services/Roblox/Roblox.Website/game-servers.json /app/game-servers.json
 
 # Runtime directory configuration.
 ENV Directories__Storage=/var/data/storage/
