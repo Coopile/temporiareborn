@@ -3,6 +3,8 @@
 // Be sure to check out https://www.fossci.com for an actually good revival. Written by Aep obviously.
 
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Xml.Linq;
 
@@ -20,6 +22,83 @@ namespace Roblox.Rendering
             BaseUrl = baseUrl;
             RccServicePath = rccPath;
             LuaScriptPath = luaScriptPath;
+        }
+
+        // RCCService resolves ContentFolder relative to its working directory.
+        // Launch from the RCC folder and wait until the SOAP port is accepting connections.
+        private static async Task<Process> StartRccServiceAsync(int port)
+        {
+            var rccDirectory = Path.GetFullPath(RccServicePath);
+            var executable = Path.Combine(rccDirectory, "RCCService.exe");
+            var contentDirectory = Path.Combine(rccDirectory, "content");
+
+            if (!File.Exists(executable))
+                throw new FileNotFoundException("RCCService.exe was not found. Check Directories:RCCService.", executable);
+            if (!Directory.Exists(contentDirectory))
+                throw new DirectoryNotFoundException("RCCService content folder was not found: " + contentDirectory);
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = executable,
+                WorkingDirectory = rccDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+            };
+            startInfo.ArgumentList.Add("-console");
+            startInfo.ArgumentList.Add("-port");
+            startInfo.ArgumentList.Add(port.ToString());
+            startInfo.ArgumentList.Add("-content");
+            startInfo.ArgumentList.Add(contentDirectory);
+
+            var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Windows could not start RCCService.exe.");
+
+            var deadline = DateTime.UtcNow.AddSeconds(20);
+            while (DateTime.UtcNow < deadline)
+            {
+                if (process.HasExited)
+                {
+                    var exitCode = process.ExitCode;
+                    process.Dispose();
+                    throw new InvalidOperationException("RCCService exited during startup with code " + exitCode + ".");
+                }
+
+                using var probe = new TcpClient();
+                try
+                {
+                    await probe.ConnectAsync(IPAddress.Loopback, port);
+                    return process;
+                }
+                catch (SocketException)
+                {
+                    await Task.Delay(250);
+                }
+            }
+
+            try
+            {
+                if (!process.HasExited) process.Kill(true);
+            }
+            finally
+            {
+                process.Dispose();
+            }
+            throw new TimeoutException("RCCService did not open its SOAP port " + port + " within 20 seconds.");
+        }
+
+        private static void StopRccService(Process process)
+        {
+            try
+            {
+                if (!process.HasExited) process.Kill(true);
+                process.WaitForExit(5000);
+            }
+            catch (InvalidOperationException) { }
+            finally
+            {
+                process.Dispose();
+            }
         }
         
         public static async Task<string> SendRequestToRcc(string URL, string XML, string SOAPAction)
@@ -54,17 +133,7 @@ namespace Roblox.Rendering
         {
             string assetUrl = $"{BaseUrl}/asset/?id={assetId}";
             int RCCPort = RandomComponent.Next(10000, 25000);
-            Process renderRcc = new Process();
-            renderRcc.StartInfo.UseShellExecute = false;
-            renderRcc.StartInfo.CreateNoWindow = true;
-            renderRcc.StartInfo.WindowStyle = ProcessWindowStyle.Hidden;
-            renderRcc.StartInfo.FileName = $"{RccServicePath}RCCService.exe";
-            renderRcc.StartInfo.Arguments = string.Format($@"-console -port {RCCPort}");
-            renderRcc.StartInfo.RedirectStandardError = false;
-            renderRcc.StartInfo.RedirectStandardOutput = false;
-            renderRcc.StartInfo.UseShellExecute = false;
-            renderRcc.StartInfo.CreateNoWindow = true;
-            renderRcc.Start();
+            Process renderRcc = await StartRccServiceAsync(RCCPort);
 
             string originalScript = File.ReadAllText($"{LuaScriptPath}Hat.lua");
             string finalScript = originalScript.Replace
@@ -99,7 +168,7 @@ namespace Roblox.Rendering
             </soap:Envelope>";
             
             string result = await SendRequestToRcc($"http://127.0.0.1:{RCCPort}", XML, "BatchJobEx");
-            renderRcc.Kill();
+            StopRccService(renderRcc);
             return result;
         }
         
@@ -107,17 +176,7 @@ namespace Roblox.Rendering
         {
             string assetUrl = $"{BaseUrl}/asset/?id={assetId}";
             int RCCPort = RandomComponent.Next(10000, 25000);
-            Process renderRcc = new Process();
-            renderRcc.StartInfo.UseShellExecute = false;
-            renderRcc.StartInfo.CreateNoWindow = true;
-            renderRcc.StartInfo.WindowStyle = ProcessWindowStyle.Hidden;
-            renderRcc.StartInfo.FileName = $"{RccServicePath}RCCService.exe";
-            renderRcc.StartInfo.Arguments = string.Format($@"-console -port {RCCPort}");
-            renderRcc.StartInfo.RedirectStandardError = false;
-            renderRcc.StartInfo.RedirectStandardOutput = false;
-            renderRcc.StartInfo.UseShellExecute = false;
-            renderRcc.StartInfo.CreateNoWindow = true;
-            renderRcc.Start();
+            Process renderRcc = await StartRccServiceAsync(RCCPort);
 
             string originalScript = File.ReadAllText($"{LuaScriptPath}Mesh.lua");
             string finalScript = originalScript.Replace
@@ -152,7 +211,7 @@ namespace Roblox.Rendering
             </soap:Envelope>";
             
             string result = await SendRequestToRcc($"http://127.0.0.1:{RCCPort}", XML, "BatchJobEx");
-            renderRcc.Kill();
+            StopRccService(renderRcc);
             return result;
         }
         
@@ -160,17 +219,7 @@ namespace Roblox.Rendering
         {
             string assetUrl = $"{BaseUrl}/asset/?id={assetId}";
             int RCCPort = RandomComponent.Next(10000, 25000);
-            Process renderRcc = new Process();
-            renderRcc.StartInfo.UseShellExecute = false;
-            renderRcc.StartInfo.CreateNoWindow = true;
-            renderRcc.StartInfo.WindowStyle = ProcessWindowStyle.Hidden;
-            renderRcc.StartInfo.FileName = $"{RccServicePath}RCCService.exe";
-            renderRcc.StartInfo.Arguments = string.Format($@"-console -port {RCCPort}");
-            renderRcc.StartInfo.RedirectStandardError = false;
-            renderRcc.StartInfo.RedirectStandardOutput = false;
-            renderRcc.StartInfo.UseShellExecute = false;
-            renderRcc.StartInfo.CreateNoWindow = true;
-            renderRcc.Start();
+            Process renderRcc = await StartRccServiceAsync(RCCPort);
 
             int x = isFace ? 1680 : 600;
             int y = isFace ? 1680 : 600;
@@ -209,7 +258,7 @@ namespace Roblox.Rendering
             </soap:Envelope>";
             
             string result = await SendRequestToRcc($"http://127.0.0.1:{RCCPort}", XML, "BatchJobEx");
-            renderRcc.Kill();
+            StopRccService(renderRcc);
             return result;
         }
         
@@ -217,17 +266,7 @@ namespace Roblox.Rendering
         {
             string assetUrl = $"{BaseUrl}/asset/?id={assetId}";
             int RCCPort = RandomComponent.Next(10000, 25000);
-            Process renderRcc = new Process();
-            renderRcc.StartInfo.UseShellExecute = true;
-            renderRcc.StartInfo.CreateNoWindow = true;
-            //renderRcc.StartInfo.WindowStyle = ProcessWindowStyle.Hidden;
-            renderRcc.StartInfo.FileName = $"{RccServicePath}RCCService.exe";
-            renderRcc.StartInfo.Arguments = string.Format($@"-console -port {RCCPort}");
-            renderRcc.StartInfo.RedirectStandardError = false;
-            renderRcc.StartInfo.RedirectStandardOutput = false;
-            renderRcc.StartInfo.UseShellExecute = false;
-            renderRcc.StartInfo.CreateNoWindow = false;
-            renderRcc.Start();
+            Process renderRcc = await StartRccServiceAsync(RCCPort);
 
             string originalScript = File.ReadAllText($"{LuaScriptPath}Place.lua");
             string finalScript = originalScript.Replace
@@ -263,7 +302,7 @@ namespace Roblox.Rendering
             </soap:Envelope>";
             
             string result = await SendRequestToRcc($"http://127.0.0.1:{RCCPort}", XML, "BatchJobEx");
-            renderRcc.Kill();
+            StopRccService(renderRcc);
             return result;
         }
         
@@ -271,17 +310,7 @@ namespace Roblox.Rendering
         {
             string assetUrl = $"{BaseUrl}/asset/?id={assetId}";
             int RCCPort = RandomComponent.Next(10000, 25000);
-            Process renderRcc = new Process();
-            renderRcc.StartInfo.UseShellExecute = true;
-            renderRcc.StartInfo.CreateNoWindow = true;
-            //renderRcc.StartInfo.WindowStyle = ProcessWindowStyle.Hidden;
-            renderRcc.StartInfo.FileName = $"{RccServicePath}RCCService.exe";
-            renderRcc.StartInfo.Arguments = string.Format($@"-console -port {RCCPort}");
-            renderRcc.StartInfo.RedirectStandardError = false;
-            renderRcc.StartInfo.RedirectStandardOutput = false;
-            renderRcc.StartInfo.UseShellExecute = false;
-            renderRcc.StartInfo.CreateNoWindow = false;
-            renderRcc.Start();
+            Process renderRcc = await StartRccServiceAsync(RCCPort);
 
             string originalScript = File.ReadAllText($"{LuaScriptPath}Clothing.lua");
             string finalScript = originalScript.Replace
@@ -319,7 +348,7 @@ namespace Roblox.Rendering
             </soap:Envelope>";
             
             string result = await SendRequestToRcc($"http://127.0.0.1:{RCCPort}", XML, "BatchJobEx");
-            renderRcc.Kill();
+            StopRccService(renderRcc);
             return result;
         }
 
@@ -327,17 +356,7 @@ namespace Roblox.Rendering
         {
             string assetUrl = $"{BaseUrl}/asset/?id={assetId}";
             int RCCPort = RandomComponent.Next(10000, 25000);
-            Process renderRcc = new Process();
-            renderRcc.StartInfo.UseShellExecute = true;
-            renderRcc.StartInfo.CreateNoWindow = true;
-            //renderRcc.StartInfo.WindowStyle = ProcessWindowStyle.Hidden;
-            renderRcc.StartInfo.FileName = $"{RccServicePath}RCCService.exe";
-            renderRcc.StartInfo.Arguments = string.Format($@"-console -port {RCCPort}");
-            renderRcc.StartInfo.RedirectStandardError = false;
-            renderRcc.StartInfo.RedirectStandardOutput = false;
-            renderRcc.StartInfo.UseShellExecute = false;
-            renderRcc.StartInfo.CreateNoWindow = false;
-            renderRcc.Start();
+            Process renderRcc = await StartRccServiceAsync(RCCPort);
 
             string originalScript = File.ReadAllText($"{LuaScriptPath}Head.lua");
             string finalScript = originalScript.Replace
@@ -375,7 +394,7 @@ namespace Roblox.Rendering
             </soap:Envelope>";
             
             string result = await SendRequestToRcc($"http://127.0.0.1:{RCCPort}", XML, "BatchJobEx");
-            renderRcc.Kill();
+            StopRccService(renderRcc);
             return result;
         }
 
@@ -383,17 +402,7 @@ namespace Roblox.Rendering
         {
             string characterAppearanceUrl = $"{BaseUrl}/Asset/CharacterFetch.ashx?userId={userId}";
             int RCCPort = RandomComponent.Next(10000, 25000);
-            Process renderRcc = new Process();
-            renderRcc.StartInfo.UseShellExecute = false;
-            renderRcc.StartInfo.CreateNoWindow = true;
-            renderRcc.StartInfo.WindowStyle = ProcessWindowStyle.Hidden;
-            renderRcc.StartInfo.FileName = $"{RccServicePath}RCCService.exe";
-            renderRcc.StartInfo.Arguments = string.Format($@"-console -port {RCCPort}");
-            renderRcc.StartInfo.RedirectStandardError = false;
-            renderRcc.StartInfo.RedirectStandardOutput = false;
-            renderRcc.StartInfo.UseShellExecute = false;
-            renderRcc.StartInfo.CreateNoWindow = true;
-            renderRcc.Start();
+            Process renderRcc = await StartRccServiceAsync(RCCPort);
 
             string originalScript = File.ReadAllText($"{LuaScriptPath}Avatar.lua");
             string finalScript = originalScript.Replace
@@ -429,7 +438,7 @@ namespace Roblox.Rendering
             
             string result = await SendRequestToRcc($"http://127.0.0.1:{RCCPort}", XML, "BatchJobEx");
             Console.WriteLine(result);
-            renderRcc.Kill();
+            StopRccService(renderRcc);
             return result;
         }
         
@@ -437,17 +446,7 @@ namespace Roblox.Rendering
         {
             string characterAppearanceUrl = $"{BaseUrl}/Asset/CharacterFetch.ashx?userId={userId}";
             int RCCPort = RandomComponent.Next(10000, 25000);
-            Process renderRcc = new Process();
-            renderRcc.StartInfo.UseShellExecute = false;
-            renderRcc.StartInfo.CreateNoWindow = true;
-            renderRcc.StartInfo.WindowStyle = ProcessWindowStyle.Hidden;
-            renderRcc.StartInfo.FileName = $"{RccServicePath}RCCService.exe";
-            renderRcc.StartInfo.Arguments = string.Format($@"-console -port {RCCPort}");
-            renderRcc.StartInfo.RedirectStandardError = false;
-            renderRcc.StartInfo.RedirectStandardOutput = false;
-            renderRcc.StartInfo.UseShellExecute = false;
-            renderRcc.StartInfo.CreateNoWindow = true;
-            renderRcc.Start();
+            Process renderRcc = await StartRccServiceAsync(RCCPort);
 
             string originalScript = File.ReadAllText($"{LuaScriptPath}Closeup.lua");
             string finalScript = originalScript.Replace
@@ -487,7 +486,7 @@ namespace Roblox.Rendering
             </soap:Envelope>";
             
             string result = await SendRequestToRcc($"http://127.0.0.1:{RCCPort}", XML, "BatchJobEx");
-            renderRcc.Kill();
+            StopRccService(renderRcc);
             return result;
         }
     }
