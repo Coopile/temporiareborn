@@ -4,7 +4,6 @@ import { getTheme, themeType } from "../../services/theme";
 import AuthenticationStore from "../../stores/authentication";
 import NavigationStore from "../../stores/navigation";
 import LoginModalStore from "../../stores/loginModal";
-import NavigationStore from "../../stores/navigation";
 import NavSideBar from "../navSidebar";
 import LoggedInArea from "./components/loggedinArea";
 import LoginArea from "./components/loginArea";
