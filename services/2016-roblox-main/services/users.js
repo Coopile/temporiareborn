@@ -1,4 +1,4 @@
-import request, { getBaseUrl } from "../lib/request"
+import request from "../lib/request"
 import { getFullUrl } from "../lib/request";
 
 const baseUrl = getFullUrl('users', '');
@@ -32,8 +32,30 @@ export const getPreviousUsernames = async ({ userId }) => {
   return names;
 }
 
-export const searchUsers = async ({keyword, limit, offset}) => {
-  return await request('GET', getBaseUrl() + '/search/users/results?keyword=' + (keyword||'') + '&maxRows='+limit+'&startIndex='+offset).then(d => d.data);
+export const searchUsers = async ({keyword}) => {
+  // This backend does not implement the legacy /search/users/results route.
+  // Use the supported usernames endpoint so existing accounts can be found.
+  const username = String(keyword || '').trim();
+  if (!username) {
+    return { UserSearchResults: [] };
+  }
+
+  const response = await request('POST', getFullUrl('users', '/v1/usernames/users'), {
+    usernames: [username],
+  });
+  const users = Array.isArray(response?.data?.data) ? response.data.data : [];
+
+  return {
+    UserSearchResults: users.map(user => {
+      const userId = user.id ?? user.Id ?? user.userId ?? user.UserId;
+      const name = user.name ?? user.Name ?? user.username ?? user.Username ?? username;
+      return {
+        UserId: userId,
+        Name: name,
+        UserProfilePageUrl: '/users/' + userId + '/profile',
+      };
+    }).filter(user => user.UserId !== undefined && user.UserId !== null),
+  };
 }
 
 export const getMembershipType = async ({userId}) => {
