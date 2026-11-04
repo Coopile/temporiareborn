@@ -105,7 +105,7 @@ hr { border-color: #dce8df; opacity: 1; }
 /* Footer */
 footer { margin-top: 24px; }
 
-@media (max-width: 991px) {
+@media (max-width: 1300px) {
   .temporia-brand { font-size: 21px; }
   .temporia-logo-column { max-width: 100%; }
   .temporia-mobile-menu {
