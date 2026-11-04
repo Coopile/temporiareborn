@@ -22,41 +22,27 @@ export const updateStatus = ({ newStatus, userId }) => {
 }
 
 export const getPreviousUsernames = async ({ userId }) => {
-  let cursor = '';
-  let names = [];
-  do {
-    let results = await request('GET', getFullUrl('users', '/v1/users/' + userId + '/username-history?limit=100&cursor=' + encodeURIComponent(cursor)));
-    results.data.data.forEach(v => names.push(v.name));
-    cursor = results.data.nextPageCursor;
-  } while (cursor !== null);
-  return names;
-}
+  // The backend currently returns the full username-history collection and
+  // does not provide nextPageCursor. Do not loop on an undefined cursor.
+  const response = await request('GET', getFullUrl('users', '/v1/users/' + userId + '/username-history?limit=100'));
+  const entries = Array.isArray(response?.data?.data) ? response.data.data : [];
+  return entries.map(entry => entry.name).filter(Boolean);
+};
 
-export const searchUsers = async ({keyword}) => {
-  // This backend does not implement the legacy /search/users/results route.
-  // Use the supported usernames endpoint so existing accounts can be found.
-  const username = String(keyword || '').trim();
-  if (!username) {
-    return { UserSearchResults: [] };
-  }
-
-  const response = await request('POST', getFullUrl('users', '/v1/usernames/users'), {
-    usernames: [username],
-  });
-  const users = Array.isArray(response?.data?.data) ? response.data.data : [];
-
+export const searchUsers = async ({ keyword, limit = 12, offset = 0 }) => {
+  const query = String(keyword || '').trim();
+  const url = getFullUrl(
+    'users',
+    '/v1/users/search?keyword=' + encodeURIComponent(query) +
+      '&limit=' + encodeURIComponent(limit) +
+      '&offset=' + encodeURIComponent(offset)
+  );
+  const response = await request('GET', url);
+  const results = response?.data?.UserSearchResults;
   return {
-    UserSearchResults: users.map(user => {
-      const userId = user.id ?? user.Id ?? user.userId ?? user.UserId;
-      const name = user.name ?? user.Name ?? user.username ?? user.Username ?? username;
-      return {
-        UserId: userId,
-        Name: name,
-        UserProfilePageUrl: '/users/' + userId + '/profile',
-      };
-    }).filter(user => user.UserId !== undefined && user.UserId !== null),
+    UserSearchResults: Array.isArray(results) ? results : [],
   };
-}
+};
 
 export const getMembershipType = async ({userId}) => {
   return request('GET', getFullUrl('premiumfeatures', '/v1/users/'+userId+'/validate-membership')).then(d => d.data).then(data => {
