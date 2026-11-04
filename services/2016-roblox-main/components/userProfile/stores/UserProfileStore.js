@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createContainer } from "unstated-next";
 import getFlag from "../../../lib/getFlag";
-import { getFollowersCount, getFollowingsCount, getFriends, getFriendStatus, isAuthenticatedUserFollowingUserId } from "../../../services/friends";
+import { getFollowersCount, getFollowingsCount, getFriends, getFriendStatus } from "../../../services/friends";
 import { getUserGames } from "../../../services/games";
 import { getUserGroups } from "../../../services/groups";
 import { getPreviousUsernames, getUserInfo, getUserStatus } from "../../../services/users";
@@ -26,15 +26,17 @@ const UserProfileStore = createContainer(() => {
     if (!userId) return undefined;
 
     let active = true;
-    const update = (promise, setter, fallback = null) => {
+    const update = (promise, setter, fallback = null, onError = null) => {
       Promise.resolve(promise).then(value => {
         if (active) setter(value);
-      }).catch(() => {
-        if (active && fallback !== undefined) setter(fallback);
+      }).catch(error => {
+        if (!active) return;
+        if (fallback !== undefined) setter(fallback);
+        if (onError) onError(error);
       });
     };
 
-    // Clear the previous profile immediately when navigating between users.
+    // Clear old data immediately when navigating from one profile to another.
     setUsername(null);
     setLastError(null);
     setUserInfo(null);
@@ -56,10 +58,9 @@ const UserProfileStore = createContainer(() => {
       }
       setUserInfo(result);
       setUsername(result.name || result.displayName || String(userId));
-    }).catch(() => {\n      if (active) setLastError('InvalidUserId');\n    });
+    }, undefined, () => setLastError('InvalidUserId'));
 
-    // Each secondary section loads independently; a failure in groups, games,
-    // presence, or relationship data must never prevent the main profile rendering.
+    // Secondary sections load independently and cannot block the main profile.
     update(getPreviousUsernames({ userId }), setPreviousNames, []);
     if (getFlag('userProfileUserStatusEnabled', false)) {
       update(getUserStatus({ userId }), setStatus, null);
