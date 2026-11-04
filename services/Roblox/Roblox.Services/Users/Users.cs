@@ -290,8 +290,9 @@ public class UsersService : ServiceBase, IService
     /// <returns></returns>
     public async Task<bool> IsUsernameValid(string nameToCheck)
     {
-        if (string.IsNullOrEmpty(nameToCheck) || string.IsNullOrWhiteSpace(nameToCheck)) return false;
-        if (nameToCheck.Length >= 21 || nameToCheck.Length < 3) return false;
+        if (string.IsNullOrWhiteSpace(nameToCheck)) return false;
+        nameToCheck = nameToCheck.Normalize(System.Text.NormalizationForm.FormKC);
+        if (nameToCheck.Length > 20 || nameToCheck.Length < 3) return false;
         // Check start/end
         foreach (var badCharacter in UsernameCannotStartOrEndWith)
         {
@@ -309,15 +310,8 @@ public class UsersService : ServiceBase, IService
             if (normalizedName[i-1] == ' ' && normalizedName[i] == ' ') return false;
         }
 
-        // world filter, removing spaces and other words
-        var lowerName = string.Join("", nameToCheck.ToLower().Split(" "));
-        if (lowerName.Contains("nigg") || lowerName.Contains("n1gg") || lowerName.Contains("niigg") || lowerName.Contains("n11gg"))
-            return false;
-        if (lowerName.Contains("porn") || lowerName.Contains("p0rn"))
-            return false;
-        if (lowerName.Contains("kike") || lowerName.Contains("goy"))
-            return false;
-        if (lowerName.Contains("tranny") || lowerName.Contains("fag") || lowerName.Contains("goblina") || lowerName.Contains("dyke") || lowerName.Contains("dick") || lowerName.Contains("cock") || lowerName.Contains("c0ck") || lowerName.Contains("d1ck") || lowerName.Contains("hitler") || lowerName.Contains("hitier"))
+        // Shared normalized text filter also catches common number/symbol substitutions.
+        if (TextModeration.ContainsBlockedText(nameToCheck))
             return false;
         
         // mod blocked
