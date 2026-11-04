@@ -1,149 +1,115 @@
 import axios from 'axios';
 import getConfig from 'next/config';
+import { fromUrl, parseDomain, ParseResultType } from 'parse-domain';
 import { getBaseUrl } from '../../lib/request';
-
-// The proxy is intentionally restricted to the configured backend origin.
-// Comparing only the registrable domain would allow unrelated onrender.com
-// services (or other sibling subdomains) to be proxied.
-const UrlUtilities = {
-  isSafe: (rawUrl) => {
-    if (typeof rawUrl !== 'string' || rawUrl.length === 0) return false;
-
-    try {
-      const target = new URL(rawUrl);
-      const base = new URL(getBaseUrl());
-
-      if (!['http:', 'https:'].includes(target.protocol)) return false;
-      if (!['http:', 'https:'].includes(base.protocol)) return false;
-      if (target.username || target.password) return false;
-
-      return target.origin === base.origin;
-    } catch (_) {
-      return false;
+const UrlUtilities = (() => {
+  const getDomainFromUrl = (url) => {
+    const baseDomainParsed = parseDomain(fromUrl(url));
+    if (baseDomainParsed.type === ParseResultType.Listed) {
+      return baseDomainParsed.domain + '.' + baseDomainParsed.topLevelDomains.join('.');
+    } else if (baseDomainParsed.type === ParseResultType.Ip) {
+      return baseDomainParsed.hostname;
+    }else if (baseDomainParsed.type === ParseResultType.Reserved) {
+      if (baseDomainParsed.hostname === 'localhost') {
+        return 'localhost';
+      }
+      throw new Error('The only allowed reserved domain type is localhost, got ' + baseDomainParsed.hostname);
+    } else {
+      throw new Error('Unsupported domain type: ' + baseDomainParsed.type);
     }
-  },
-};
+  }
+  const baseWithDomainAndTld = getDomainFromUrl(getBaseUrl()).toLowerCase();
 
-const HOP_BY_HOP_HEADERS = new Set([
-  'connection',
-  'keep-alive',
-  'proxy-authenticate',
-  'proxy-authorization',
-  'te',
-  'trailer',
-  'transfer-encoding',
-  'upgrade',
-]);
+  return {
+    isSafe: (rawUrl) => {
+      const parsedWithDomainAndTld = getDomainFromUrl(rawUrl).toLowerCase();
+      return parsedWithDomainAndTld === baseWithDomainAndTld;
+    },
+  }
+})();
 
 const actualHandler = async (req, res) => {
-  const config = getConfig();
-  const backendConfig = config.publicRuntimeConfig.backend || {};
   const fullUrl = req.query.url;
+  // Right now we just validate the URL. 
+  // A safer approach might be to just send the parts of the URL (query params, path, api site) to this handler, then construct the correct URL here.
+  const isUrlSafe = UrlUtilities.isSafe(fullUrl);// typeof fullUrl === 'string' && fullUrl.toLowerCase().startsWith(getBaseUrl())
 
-  if (backendConfig.proxyEnabled !== true) {
-    return res.status(404).json({ success: false, message: 'Proxy is disabled' });
+  if (getConfig().publicRuntimeConfig.backend.proxyEnabled !== true || !isUrlSafe) {
+    return res.status(500).json({
+      success: false,
+    });
   }
-
-  if (!UrlUtilities.isSafe(fullUrl)) {
-    return res.status(400).json({ success: false, message: 'Invalid backend URL' });
-  }
-
-  const allowedMethods = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
-  if (!allowedMethods.has(req.method)) {
-    res.setHeader('Allow', Array.from(allowedMethods).join(', '));
-    return res.status(405).json({ success: false, message: 'Method not allowed' });
-  }
-
   try {
-    const requestHeaders = {};
-    for (const [key, value] of Object.entries(req.headers)) {
-      const lowerKey = key.toLowerCase();
-      if (
-        lowerKey === 'host' ||
-        lowerKey === 'content-length' ||
-        lowerKey === 'accept-encoding' ||
-        HOP_BY_HOP_HEADERS.has(lowerKey)
-      ) {
+    let requestHeaders = {
+      cookie: req.headers['cookie'] || '',
+      'x-csrf-token': req.headers['x-csrf-token'] || '',
+      'user-agent': req.headers['user-agent'],
+    }
+    const authHeaderValue = getConfig().serverRuntimeConfig.backend.authorization;
+    if (typeof authHeaderValue === 'string')
+      requestHeaders[getConfig().serverRuntimeConfig.backend.authorizationHeader || 'authorization'] = authHeaderValue;
+
+    // TODO: whitelisted headers might be safer...
+    for (const key in req.headers) {
+      if (key === 'host' || key === 'connection' || key === 'accept-encoding' || key === 'host') {
         continue;
       }
-      requestHeaders[lowerKey] = value;
+      requestHeaders[key] = req.headers[key];
     }
-
-    const authorization = config.serverRuntimeConfig?.backend?.authorization;
-    if (typeof authorization === 'string' && authorization.length > 0) {
-      const headerName = config.serverRuntimeConfig.backend.authorizationHeader || 'authorization';
-      requestHeaders[headerName.toLowerCase()] = authorization;
-    }
-
     const result = await axios.request({
       method: req.method,
       url: fullUrl,
-      data: ['GET', 'HEAD'].includes(req.method) ? undefined : req.body,
-      headers: requestHeaders,
+      data: req.body,
       maxRedirects: 0,
-      timeout: 30000,
+      headers: requestHeaders,
       validateStatus: () => true,
     });
-
-    // Axios decompresses response bodies automatically. Do not forward
-    // content-encoding/content-length or hop-by-hop headers from upstream.
-    for (const [key, value] of Object.entries(result.headers)) {
-      const lowerKey = key.toLowerCase();
-      if (
-        lowerKey === 'content-encoding' ||
-        lowerKey === 'content-length' ||
-        HOP_BY_HOP_HEADERS.has(lowerKey)
-      ) {
-        continue;
+    for (const item of Object.getOwnPropertyNames(result.headers)) {
+      let value = result.headers[item];
+      if (item === 'set-cookie') {
+        // TODO: "localhost" needs to be configurable
+        if (typeof value === 'string') {
+          value = value.replace(/roblox\.com/g, 'localhost');
+        } else {
+          value.forEach((v, i, arr) => {
+            arr[i] = v.replace(/roblox\.com/g, 'localhost');
+          });
+        }
       }
-
-      if (lowerKey === 'set-cookie') {
-        const cookies = Array.isArray(value) ? value : [value];
-        // Upstream may still emit the original Roblox cookie domain. Removing
-        // Domain makes it a host-only cookie on the Temporia frontend domain.
-        res.setHeader('Set-Cookie', cookies.map(cookie =>
-          String(cookie).replace(/;\\s*domain=[^;]*/ig, '')
-        ));
-      } else {
-        res.setHeader(key, value);
-      }
+      res.setHeader(item, value);
     }
-
-    return res.status(result.status).send(result.data);
-  } catch (error) {
-    const status = error.code === 'ECONNABORTED' ? 504 : 502;
-    console.error('[backend proxy] Request failed:', error.message);
-    return res.status(status).json({
-      success: false,
-      message: status === 504 ? 'Backend request timed out' : 'Backend is unavailable',
-    });
+    res.status(result.status);
+    res.send(result.data);
+    res.end();
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({
+      success: false
+    })
+    res.end();
   }
-};
+}
 
-export default async function handler(req, res) {
-  if (req.method === 'GET' || req.method === 'HEAD') {
-    return actualHandler(req, res);
-  }
-
-  const chunks = [];
-  try {
-    for await (const chunk of req) {
+export default function handler(req, res) {
+  return new Promise((resolve, reject) => {
+    let chunks = []
+    req.on('data', function (chunk) {
       chunks.push(chunk);
-    }
-    req.body = Buffer.concat(chunks);
-    return actualHandler(req, res);
-  } catch (error) {
-    console.error('[backend proxy] Failed to read request body:', error.message);
-    return res.status(400).json({ success: false, message: 'Invalid request body' });
-  }
+    })
+    req.on('end', function () {
+      req.body = Buffer.concat(chunks);
+      actualHandler(req, res).then(() => resolve()).catch(e => reject(e));
+    })
+  })
+
 }
 
 export const config = {
   api: {
     bodyParser: false,
   },
-};
+}
 
 export {
   UrlUtilities,
-};
+}
