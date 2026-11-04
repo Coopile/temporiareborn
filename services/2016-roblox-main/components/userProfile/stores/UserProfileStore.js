@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createContainer } from "unstated-next";
 import getFlag from "../../../lib/getFlag";
-import { getFollowersCount, getFollowingsCount, getFriends, getFriendStatus } from "../../../services/friends";
+import { getFollowersCount, getFollowingsCount, getFriends, getFriendStatus, isAuthenticatedUserFollowingUserId } from "../../../services/friends";
 import { getUserGames } from "../../../services/games";
 import { getUserGroups } from "../../../services/groups";
 import { getPreviousUsernames, getUserInfo, getUserStatus } from "../../../services/users";
@@ -68,6 +68,7 @@ const UserProfileStore = createContainer(() => {
     update(getFollowersCount({ userId }), setFollowersCount, 0);
     update(getFollowingsCount({ userId }), setFollowingsCount, 0);
     update(getFriends({ userId }), setFriends, []);
+    update(isAuthenticatedUserFollowingUserId({ userId }), setIsFollowing, false);
     update(getUserGroups({ userId }), setGroups, []);
     update(getUserGames({ userId, cursor: '' }), result => {
       setCreatedGames(Array.isArray(result?.data) ? result.data : []);
