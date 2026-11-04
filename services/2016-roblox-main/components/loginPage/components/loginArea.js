@@ -5,7 +5,7 @@ import useButtonStyles from "../../../styles/buttonStyles";
 import ActionButton from "../../actionButton";
 import getFlag from "../../../lib/getFlag";
 import GetCookie from "./getCookie";
-const loginThroughCookieRequired = getFlag('requireLoginThroughCookie', true);
+const loginThroughCookieRequired = getFlag('requireLoginThroughCookie', false);
 import axios from 'axios';
 
 const useStyles = createUseStyles({
@@ -95,7 +95,7 @@ const LoginArea = props => {
         }).then(() => {
             window.location.href = '/home';
         }).catch(e => {
-            setFeedback(e.response?.data?.errors[0]?.message || e.message);
+            setFeedback((Array.isArray(e.response?.data?.errors) ? e.response.data.errors[0]?.message : null) || e.response?.data?.message || e.message || 'Login failed. Please try again.');
         }).finally(() => {
             setLocked(false);
         })
