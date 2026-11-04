@@ -19,8 +19,8 @@ COPY . /opt/temporia/RCCService/
 
 RUN test -s ./RCCService.exe \
     && test -d ./content \
-    && chmod +x ./start-wine.sh
+    && chmod +x ./wine/start-wine.sh
 
 EXPOSE 64989
 
-ENTRYPOINT ["./start-wine.sh"]
+ENTRYPOINT ["./wine/start-wine.sh"]
