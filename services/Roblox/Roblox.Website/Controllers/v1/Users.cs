@@ -47,6 +47,28 @@ public class UsersControllerV1 : ControllerBase
         };
     }
 
+    [HttpGet("users/search")]
+    public async Task<dynamic> SearchUsers([FromQuery] string? keyword = null, [FromQuery] int limit = 12, [FromQuery] int offset = 0)
+    {
+        // Preserve the legacy site search contract while using the existing
+        // database search service (current and previous usernames).
+        limit = Math.Clamp(limit, 1, 50);
+        offset = Math.Max(offset, 0);
+        var ids = (await services.users.SearchUsers(keyword, limit, offset))
+            .Select(entry => entry.userId)
+            .ToList();
+        var users = (await services.users.MultiGetUsersById(ids)).ToList();
+        return new
+        {
+            UserSearchResults = users.Select(user => new
+            {
+                UserId = user.id,
+                Name = user.name,
+                UserProfilePageUrl = "/users/" + user.id + "/profile",
+            }),
+        };
+    }
+
     [HttpPost("users")]
     public async Task<dynamic> MultiGetUsersById([Required, FromBody] MultiGetRequest request)
     {
