@@ -29,31 +29,20 @@ export const getPreviousUsernames = async ({ userId }) => {
   return entries.map(entry => entry.name).filter(Boolean);
 };
 
-export const searchUsers = async ({keyword}) => {
-  // This backend does not implement the legacy /search/users/results route.
-  // Use the supported usernames endpoint so existing accounts can be found.
-  const username = String(keyword || '').trim();
-  if (!username) {
-    return { UserSearchResults: [] };
-  }
-
-  const response = await request('POST', getFullUrl('users', '/v1/usernames/users'), {
-    usernames: [username],
-  });
-  const users = Array.isArray(response?.data?.data) ? response.data.data : [];
-
+export const searchUsers = async ({ keyword, limit = 12, offset = 0 }) => {
+  const query = String(keyword || '').trim();
+  const url = getFullUrl(
+    'users',
+    '/v1/users/search?keyword=' + encodeURIComponent(query) +
+      '&limit=' + encodeURIComponent(limit) +
+      '&offset=' + encodeURIComponent(offset)
+  );
+  const response = await request('GET', url);
+  const results = response?.data?.UserSearchResults;
   return {
-    UserSearchResults: users.map(user => {
-      const userId = user.id ?? user.Id ?? user.userId ?? user.UserId;
-      const name = user.name ?? user.Name ?? user.username ?? user.Username ?? username;
-      return {
-        UserId: userId,
-        Name: name,
-        UserProfilePageUrl: '/users/' + userId + '/profile',
-      };
-    }).filter(user => user.UserId !== undefined && user.UserId !== null),
+    UserSearchResults: Array.isArray(results) ? results : [],
   };
-}
+};
 
 export const getMembershipType = async ({userId}) => {
   return request('GET', getFullUrl('premiumfeatures', '/v1/users/'+userId+'/validate-membership')).then(d => d.data).then(data => {
