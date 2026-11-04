@@ -27,7 +27,7 @@ public static class TextModeration
         foreach (var c in input)
             if (char.IsLetterOrDigit(c))
                 builder.Append(c);
-        return Regex.Replace(builder.ToString(), @"(.)\\1{2,}", "$1$1");
+        return Regex.Replace(builder.ToString(), @"(.)\1{2,}", "$1$1");
     }
 
     public static bool ContainsBlockedText(string? value)
