@@ -527,6 +527,8 @@ public class UsersService : ServiceBase, IService
             // Validation on non-null status
             if (newStatus.Length > 255) throw new StatusTooLongException();
             if (newStatus.Length <= 3) throw new StatusTooLongException();
+            if (TextModeration.ContainsBlockedText(newStatus))
+                throw new RobloxException(400, 0, "Your status contains text that is not allowed.");
         }
 
         await InsertAsync("user_status", new
@@ -538,6 +540,8 @@ public class UsersService : ServiceBase, IService
 
     public async Task SetUserDescription(long userId, string newDescription)
     {
+        if (TextModeration.ContainsBlockedText(newDescription))
+            throw new RobloxException(400, 0, "Your description contains text that is not allowed.");
         await db.ExecuteAsync("UPDATE \"user\" SET description = :description WHERE id = :id", new
         {
             id = userId,
