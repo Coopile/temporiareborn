@@ -17,6 +17,8 @@ const useNavSideBarStyles = createUseStyles({
     height: '100vh',
     paddingLeft: '10px',
     paddingRight: '10px',
+    overflowY: 'auto',
+    boxSizing: 'border-box',
   },
   username: {
     fontSize: '18px',
@@ -51,22 +53,29 @@ const NavSideBar = props => {
   const authStore = AuthenticationStore.useContainer();
   const navStore = NavigationStore.useContainer();
   const mainNavBarRef = props.mainNavBarRef;
-  const [dimensions, setDimensions] = useState({
-    height: window.innerHeight,
-    width: window.innerWidth
-  })
+  // Never read window during render: Next.js also renders this component on
+  // the server, where window does not exist.
+  const [dimensions, setDimensions] = useState({ height: 0, width: 0 });
   const s = useNavSideBarStyles();
+
   useEffect(() => {
-    window.addEventListener('resize', () => {
+    const updateDimensions = () => {
       setDimensions({
         height: window.innerHeight,
-        width: window.innerWidth
+        width: window.innerWidth,
       });
-    });
-  }, []);
-  const paddingTop = mainNavBarRef.current && mainNavBarRef.current.clientHeight + 'px' || 0;
+    };
 
-  if (navStore.isSidebarOpen === false && dimensions.width <= 1300) {
+    updateDimensions();
+    window.addEventListener('resize', updateDimensions);
+    return () => window.removeEventListener('resize', updateDimensions);
+  }, []);
+
+  const paddingTop = mainNavBarRef?.current?.clientHeight
+    ? mainNavBarRef.current.clientHeight + 'px'
+    : 0;
+
+  if (navStore.isSidebarOpen === false && dimensions.width > 0 && dimensions.width <= 1300) {
     return null;
   }
 
@@ -87,7 +96,7 @@ const NavSideBar = props => {
       <LinkEntry name='Forums' url='/Forum/Default.aspx' icon='icon-nav-forum' />
       <LinkEntry name='Blog' url='/info/blog' icon='icon-nav-blog' />
       {isStaff ? (
-        <LinkEntry name='Admin Panel' url='/admin' icon='icon-nav-friends' count={69} />
+        <LinkEntry name='Admin Panel' url='/admin' icon='icon-nav-friends' />
       ) : null}
       <a href='/BuildersClub/Upgrade.ashx'><p className={s.upgradeNowButton}>Upgrade Now</p></a>
     </div>
