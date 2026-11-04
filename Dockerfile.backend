@@ -114,4 +114,4 @@ ENV Directories__RCCService=/app/data/rcc-service/
 
 EXPOSE 10000
 
-ENTRYPOINT ["/bin/sh", "-c", "mkdir -p /var/data/storage/asset /var/data/thumbnails /var/data/group-icons /app/data/public/images/thumbnails /app/data/public/images/groups /app/data/economy-chat /app/data/rcc-service && exec dotnet Roblox.Website.dll"]
+ENTRYPOINT ["/bin/sh", "-c", "cp /etc/secrets/PrivateKeyBlob.txt /app/PrivateKeyBlob.txt && cp /etc/secrets/PublicKeyBlob.txt /app/PublicKeyBlob.txt && mkdir -p /var/data/storage/asset /var/data/thumbnails /var/data/group-icons /app/data/public/images/thumbnails /app/data/public/images/groups /app/data/economy-chat /app/data/rcc-service && exec dotnet Roblox.Website.dll"]
