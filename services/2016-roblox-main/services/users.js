@@ -1,4 +1,4 @@
-import request, { getBaseUrl } from "../lib/request"
+import request from "../lib/request"
 import { getFullUrl } from "../lib/request";
 
 const baseUrl = getFullUrl('users', '');
