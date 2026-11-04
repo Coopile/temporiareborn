@@ -105,7 +105,7 @@ hr { border-color: #dce8df; opacity: 1; }
 /* Footer */
 footer { margin-top: 24px; }
 
-@media (max-width: 1300px) {
+@media (max-width: 991px) {
   .temporia-brand { font-size: 21px; }
   .temporia-logo-column { max-width: 100%; }
   .temporia-mobile-menu {
@@ -302,11 +302,11 @@ a, button, .btn, .card, .dropdown-menu, .form-control, .temporia-brand, .tempori
   padding: 0;
 }
 .temporia-mobile-menu:hover { background: rgba(255,255,255,.2) !important; transform: translateY(-1px); }
+.temporia-brand-mark { transition: transform 180ms ease, box-shadow 180ms ease; }
+.temporia-brand:hover .temporia-brand-mark { transform: rotate(-7deg) scale(1.06); box-shadow: 0 3px 10px rgba(0,0,0,.18); }
 @media (max-width: 1300px) {
   .temporia-mobile-menu { display: inline-flex !important; }
 }
-.temporia-brand-mark { transition: transform 180ms ease, box-shadow 180ms ease; }
-.temporia-brand:hover .temporia-brand-mark { transform: rotate(-7deg) scale(1.06); box-shadow: 0 3px 10px rgba(0,0,0,.18); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }

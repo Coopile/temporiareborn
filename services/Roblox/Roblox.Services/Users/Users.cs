@@ -396,26 +396,33 @@ public class UsersService : ServiceBase, IService
 
     public async Task<IEnumerable<UserId>> SearchUsers(string? keyword, int limit, int offset)
     {
-        limit = Math.Clamp(limit, 1, 50);
-        offset = Math.Max(offset, 0);
         if (string.IsNullOrWhiteSpace(keyword))
+            keyword = null;
+
+        if (keyword == null)
         {
-            // With no keyword, return the most recently active accounts.
+            // Just get online users
             return await db.QueryAsync<UserId>(
-                "SELECT u.id AS userId FROM \"user\" u WHERE u.status = :status ORDER BY u.online_at DESC LIMIT :limit OFFSET :offset",
-                new { status = AccountStatus.Ok, limit, offset });
+                "SELECT u.id AS userId from \"user\" u WHERE u.status = :status ORDER BY u.online_at DESC LIMIT :limit OFFSET :offset ", new
+                {
+                    status = AccountStatus.Ok,
+                    limit,
+                    offset,
+                });
         }
 
-        // Search both current and historical usernames. Parameterized LIKE
-        // keeps user input out of the SQL statement.
-        var pattern = "%" + keyword.Trim() + "%";
-        return await db.QueryAsync<UserId>(
-            "SELECT t.userId AS userId FROM (" +
-            "SELECT u.id AS userId FROM \"user\" u WHERE u.username ILIKE :keyword AND u.status = :status " +
-            "UNION " +
-            "SELECT p.user_id AS userId FROM user_previous_username p INNER JOIN \"user\" u2 ON u2.id = p.user_id WHERE p.username ILIKE :keyword AND u2.status = :status" +
-            ") AS t ORDER BY t.userId LIMIT :limit OFFSET :offset",
-            new { status = AccountStatus.Ok, keyword = pattern, limit, offset });
+        keyword = "%" + keyword + "%";
+
+        var result =
+            await db.QueryAsync<UserId>(
+                "SELECT DISTINCT(t.userId) AS userId FROM (SELECT DISTINCT(u.id) as userId FROM \"user\" u WHERE u.username ILIKE :keyword AND u.status = :status UNION SELECT DISTINCT(p.user_id) as userId FROM user_previous_username p INNER JOIN \"user\" u2 ON u2.id = p.user_id WHERE p.username ILIKE :keyword AND u2.status = :status) as t", new
+                {
+                    status = AccountStatus.Ok,
+                    keyword,
+                    limit,
+                    offset,
+                });
+        return result;
     }
 
     public async Task<UserInfo> GetUserById(long userId)

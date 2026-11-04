@@ -1,4 +1,4 @@
-import request from "../lib/request"
+import request, { getBaseUrl } from "../lib/request"
 import { getFullUrl } from "../lib/request";
 
 const baseUrl = getFullUrl('users', '');
@@ -22,27 +22,19 @@ export const updateStatus = ({ newStatus, userId }) => {
 }
 
 export const getPreviousUsernames = async ({ userId }) => {
-  // The backend currently returns the full username-history collection and
-  // does not provide nextPageCursor. Do not loop on an undefined cursor.
-  const response = await request('GET', getFullUrl('users', '/v1/users/' + userId + '/username-history?limit=100'));
-  const entries = Array.isArray(response?.data?.data) ? response.data.data : [];
-  return entries.map(entry => entry.name).filter(Boolean);
-};
+  let cursor = '';
+  let names = [];
+  do {
+    let results = await request('GET', getFullUrl('users', '/v1/users/' + userId + '/username-history?limit=100&cursor=' + encodeURIComponent(cursor)));
+    results.data.data.forEach(v => names.push(v.name));
+    cursor = results.data.nextPageCursor;
+  } while (cursor !== null);
+  return names;
+}
 
-export const searchUsers = async ({ keyword, limit = 12, offset = 0 }) => {
-  const query = String(keyword || '').trim();
-  const url = getFullUrl(
-    'users',
-    '/v1/users/search?keyword=' + encodeURIComponent(query) +
-      '&limit=' + encodeURIComponent(limit) +
-      '&offset=' + encodeURIComponent(offset)
-  );
-  const response = await request('GET', url);
-  const results = response?.data?.UserSearchResults;
-  return {
-    UserSearchResults: Array.isArray(results) ? results : [],
-  };
-};
+export const searchUsers = async ({keyword, limit, offset}) => {
+  return await request('GET', getBaseUrl() + '/search/users/results?keyword=' + (keyword||'') + '&maxRows='+limit+'&startIndex='+offset).then(d => d.data);
+}
 
 export const getMembershipType = async ({userId}) => {
   return request('GET', getFullUrl('premiumfeatures', '/v1/users/'+userId+'/validate-membership')).then(d => d.data).then(data => {
