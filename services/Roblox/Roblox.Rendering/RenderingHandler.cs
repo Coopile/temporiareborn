@@ -48,8 +48,6 @@ namespace Roblox.Rendering
             startInfo.ArgumentList.Add("-console");
             startInfo.ArgumentList.Add("-port");
             startInfo.ArgumentList.Add(port.ToString());
-            startInfo.ArgumentList.Add("-content");
-            startInfo.ArgumentList.Add(contentDirectory);
 
             var process = Process.Start(startInfo)
                 ?? throw new InvalidOperationException("Windows could not start RCCService.exe.");
@@ -132,10 +130,10 @@ namespace Roblox.Rendering
         public static async Task<string> RequestHatThumbnail(long assetId, int JobExpiration)
         {
             string assetUrl = $"{BaseUrl}/asset/?id={assetId}";
-            int RCCPort = RandomComponent.Next(10000, 25000);
+            int RCCPort = Random.Shared.Next(10000, 25000);
             Process renderRcc = await StartRccServiceAsync(RCCPort);
 
-            string originalScript = File.ReadAllText($"{LuaScriptPath}Hat.lua");
+            string originalScript = File.ReadAllText(Path.Combine(LuaScriptPath, "Hat.lua"));
             string finalScript = originalScript.Replace
                 ("%assetUrl%", $@"""{assetUrl}""").Replace
                 ("%fileExtension%", $@"""png""").Replace
@@ -178,7 +176,7 @@ namespace Roblox.Rendering
             int RCCPort = RandomComponent.Next(10000, 25000);
             Process renderRcc = await StartRccServiceAsync(RCCPort);
 
-            string originalScript = File.ReadAllText($"{LuaScriptPath}Mesh.lua");
+            string originalScript = File.ReadAllText(Path.Combine(LuaScriptPath, "Mesh.lua"));
             string finalScript = originalScript.Replace
                 ("%assetUrl%", $@"""{assetUrl}""").Replace
                 ("%fileExtension%", $@"""png""").Replace
@@ -224,7 +222,7 @@ namespace Roblox.Rendering
             int x = isFace ? 1680 : 600;
             int y = isFace ? 1680 : 600;
 
-            string originalScript = File.ReadAllText($"{LuaScriptPath}{(isFace ? "Decal" : "Image")}.lua");
+            string originalScript = File.ReadAllText(Path.Combine(LuaScriptPath, isFace ? "Decal.lua" : "Image.lua"));
             string finalScript = originalScript.Replace
                 ("%assetUrl%", $@"""{assetUrl}""").Replace
                 ("%fileExtension%", $@"""png""").Replace
