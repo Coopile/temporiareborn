@@ -3,9 +3,8 @@ import { createUseStyles } from "react-jss";
 import { login } from "../../../services/auth";
 import useButtonStyles from "../../../styles/buttonStyles";
 import ActionButton from "../../actionButton";
-import getFlag from "../../../lib/getFlag";
 import GetCookie from "./getCookie";
-const loginThroughCookieRequired = getFlag('requireLoginThroughCookie', false);
+const loginThroughCookieRequired = false; // Temporia uses username/password authentication; cookie login is disabled.
 import axios from 'axios';
 
 const useStyles = createUseStyles({
