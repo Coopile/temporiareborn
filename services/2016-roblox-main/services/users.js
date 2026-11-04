@@ -22,15 +22,12 @@ export const updateStatus = ({ newStatus, userId }) => {
 }
 
 export const getPreviousUsernames = async ({ userId }) => {
-  let cursor = '';
-  let names = [];
-  do {
-    let results = await request('GET', getFullUrl('users', '/v1/users/' + userId + '/username-history?limit=100&cursor=' + encodeURIComponent(cursor)));
-    results.data.data.forEach(v => names.push(v.name));
-    cursor = results.data.nextPageCursor;
-  } while (cursor !== null);
-  return names;
-}
+  // The backend currently returns the full username-history collection and
+  // does not provide nextPageCursor. Do not loop on an undefined cursor.
+  const response = await request('GET', getFullUrl('users', '/v1/users/' + userId + '/username-history?limit=100'));
+  const entries = Array.isArray(response?.data?.data) ? response.data.data : [];
+  return entries.map(entry => entry.name).filter(Boolean);
+};
 
 export const searchUsers = async ({keyword}) => {
   // This backend does not implement the legacy /search/users/results route.
