@@ -2,7 +2,6 @@ import React from "react";
 import { createUseStyles } from "react-jss";
 import LoginModalStore from "../../../stores/loginModal";
 import LoginModal from "../../loginModal";
-import {useRouter} from "next/dist/client/router";
 
 const useLoginAreaStyles = createUseStyles({
   text: {
@@ -29,7 +28,6 @@ const useLoginAreaStyles = createUseStyles({
 });
 
 const LoginArea = props => {
-  const Router = useRouter();
   const s = useLoginAreaStyles();
   const loginModalStore = LoginModalStore.useContainer();
 
@@ -47,14 +45,6 @@ const LoginArea = props => {
           <p className={s.text}>
             <a className={s.link} onClick={(e) => {
               e.preventDefault();
-              if (false) { // Cookie-only login is disabled for Temporia.
-                if (getFlag('clientSideRenderingEnabled', false)) {
-                  Router.push('/login');
-                }else{
-                  window.location.href = '/login';
-                }
-                return;
-              }
               loginModalStore.setOpen(!loginModalStore.open);
             }}>
               Login
