@@ -10,11 +10,6 @@ const useNavSideBarStyles = createUseStyles({
     top: 0,
     left: 0,
     zIndex: 999,
-    animation: '$sidebarEnter 180ms ease-out both',
-    '@keyframes sidebarEnter': {
-      from: { opacity: 0, transform: 'translateX(-14px)' },
-      to: { opacity: 1, transform: 'translateX(0)' },
-    },
   },
   card: {
     width: '175px',
@@ -24,7 +19,6 @@ const useNavSideBarStyles = createUseStyles({
     paddingRight: '10px',
     overflowY: 'auto',
     boxSizing: 'border-box',
-    boxShadow: '5px 0 24px rgba(0,0,0,.13)',
   },
   username: {
     fontSize: '18px',
@@ -87,9 +81,7 @@ const NavSideBar = props => {
 
   const isStaff = authStore.isStaff;
 
-  return <>
-    {dimensions.width > 0 && dimensions.width <= 1300 && <button type='button' aria-label='Close navigation' onClick={() => navStore.setIsSidebarOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 998, border: 0, padding: 0, background: 'rgba(10,20,12,.38)', cursor: 'pointer' }} />}
-    <div className={s.container}>
+  return <div className={s.container}>
     <div className={s.card} style={{ paddingTop: paddingTop }}>
       <p className={s.username}>{authStore.username}</p>
       <div className={s.divider} />
@@ -108,8 +100,7 @@ const NavSideBar = props => {
       ) : null}
       <a href='/BuildersClub/Upgrade.ashx'><p className={s.upgradeNowButton}>Upgrade Now</p></a>
     </div>
-    </div>
-  </>
+  </div>
 }
 
 export default NavSideBar;
