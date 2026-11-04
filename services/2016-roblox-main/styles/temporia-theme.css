@@ -270,3 +270,43 @@ footer { margin-top: 24px; }
 @media (max-width: 991px) {
   .temporia-auth-links { gap: 20px; }
 }
+
+
+/* Temporia motion system: quick transitions that preserve the classic layout. */
+@keyframes temporiaPageEnter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes temporiaFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+#__next > div { animation: temporiaFadeIn 180ms ease-out both; }
+#__next .container { animation: temporiaPageEnter 240ms cubic-bezier(.2,.7,.25,1) both; }
+a, button, .btn, .card, .dropdown-menu, .form-control, .temporia-brand, .temporia-mobile-menu {
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 180ms ease, transform 180ms ease, opacity 160ms ease;
+}
+.btn:hover, button.btn:hover { transform: translateY(-1px); }
+.card { transition: box-shadow 180ms ease, transform 180ms ease; }
+.card:hover { box-shadow: 0 7px 22px rgba(24,86,45,.09); }
+.temporia-mobile-menu {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px !important;
+  height: 32px !important;
+  border: 1px solid rgba(255,255,255,.32) !important;
+  border-radius: 7px;
+  background: rgba(255,255,255,.10) !important;
+  padding: 0;
+}
+.temporia-mobile-menu:hover { background: rgba(255,255,255,.2) !important; transform: translateY(-1px); }
+.temporia-brand-mark { transition: transform 180ms ease, box-shadow 180ms ease; }
+.temporia-brand:hover .temporia-brand-mark { transform: rotate(-7deg) scale(1.06); box-shadow: 0 3px 10px rgba(0,0,0,.18); }
+@media (max-width: 1300px) {
+  .temporia-mobile-menu { display: inline-flex !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
