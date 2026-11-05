@@ -33,10 +33,11 @@ module.exports = {
     return {
       beforeFiles: [
         {
-          // Serve the original ECSR home/signup screen on the frontend host.
-          // This keeps its session cookie on the same host as Temporia login.
+          // Serve the actual ECSR signup form on the frontend host.
+          // Its POST response sets the session cookie for this same host;
+          // the backend then redirects to the frontend's /home page.
           source: '/auth/signup',
-          destination: backendOrigin + '/home',
+          destination: backendOrigin + '/auth/signup',
         },
         {
           source: '/auth/:path*',
