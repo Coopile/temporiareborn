@@ -43,7 +43,7 @@ module.exports = {
     return [
       {
         source: '/auth/signup',
-        destination: 'https://temporia-ecsr-backend.onrender.com/auth/signup',
+        destination: 'https://temporia-ecsr-backend.onrender.com/home',
         permanent: false,
       },
       {
