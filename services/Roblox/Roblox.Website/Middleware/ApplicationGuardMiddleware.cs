@@ -260,6 +260,36 @@ public class ApplicationGuardMiddleware
         await ctx.Response.WriteAsync("Object moved to <a href=\""+dest+"\">here</a>.");
     }
     
+    // These endpoints are intentionally public. Without these narrow exceptions,
+    // the application guard redirects API requests to /auth/home when a visitor has
+    // no session. Axios then treats the 302 as a successful login response, while
+    // public profile requests receive HTML instead of JSON.
+    private static bool IsPublicApiRequest(HttpContext ctx)
+    {
+        var path = ctx.Request.Path.Value ?? string.Empty;
+        var method = ctx.Request.Method;
+
+        if (HttpMethods.IsPost(method) &&
+            (path.Equals("/apisite/auth/v2/login", StringComparison.OrdinalIgnoreCase) ||
+             path.Equals("/apisite/auth/v2/signup", StringComparison.OrdinalIgnoreCase) ||
+             path.Equals("/apisite/users/v1/usernames/users", StringComparison.OrdinalIgnoreCase) ||
+             path.Equals("/apisite/users/v1/users", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        if (HttpMethods.IsGet(method) &&
+            (path.Equals("/apisite/auth/v1/usernames/validate", StringComparison.OrdinalIgnoreCase) ||
+             path.Equals("/apisite/auth/v2/metadata", StringComparison.OrdinalIgnoreCase) ||
+             path.Equals("/apisite/auth/v2/passwords/current-status", StringComparison.OrdinalIgnoreCase) ||
+             System.Text.RegularExpressions.Regex.IsMatch(path, @"^/apisite/users/v1/users/\\d+(?:/(?:username-history|status))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
     public async Task InvokeAsync(HttpContext ctx)
     {
         var appGuardTimer = new MiddlewareTimer(ctx, "AppGuard");
@@ -369,7 +399,7 @@ public class ApplicationGuardMiddleware
         var isAuthorized = IsAuthorized(ctx);
         authTimer.Stop();
 
-        if (isAuthorized || allowedUrls.Contains(normalizedPath))
+        if (isAuthorized || allowedUrls.Contains(normalizedPath) || IsPublicApiRequest(ctx))
             {
                 appGuardTimer.Stop();
                 await _next(ctx);
