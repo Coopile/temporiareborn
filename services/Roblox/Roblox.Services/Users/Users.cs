@@ -1033,10 +1033,21 @@ public class UsersService : ServiceBase, IService
                 userId = userId,
             };
         });
-        // Render outside transaction to prevent deadlock/unnecessary locks
+        // Render outside transaction to prevent deadlock/unnecessary locks.
+        // Rendering is not part of account creation: a missing/unavailable RCCService
+        // must not leave a newly-created user without a successful signup response.
 #if !DEBUG
-        using var av = ServiceProvider.GetOrCreate<AvatarService>();
-        await av.RedrawAvatar(result.userId, Roblox.Configuration.SignupAvatarAssetIds);
+        try
+        {
+            using var av = ServiceProvider.GetOrCreate<AvatarService>();
+            await av.RedrawAvatar(result.userId, Roblox.Configuration.SignupAvatarAssetIds);
+        }
+        catch (Exception e)
+        {
+            Writer.Info(LogGroup.SignUp,
+                "Default avatar render failed for newly-created user {0}; signup will continue. error={1}\n{2}",
+                result.userId, e.Message, e.StackTrace);
+        }
 #endif
         return result;
     }

@@ -89,7 +89,6 @@ public class AuthenticationControllerV2 : ControllerBase
     [HttpPost("login")]
     public async Task Login([Required, FromBody] LoginRequest request)
     {
-        throw new RobloxException(503, 0, "Service temporarily unavailable");
         FeatureFlags.FeatureCheck(FeatureFlag.LoginEnabled);
         if (request.ctype != "username")
         {
@@ -118,7 +117,6 @@ public class AuthenticationControllerV2 : ControllerBase
     [HttpPost("signup")]
     public async Task<SignupResponse> Signup([Required] SignUpRequest request)
     {
-        throw new RobloxException(503, 0, "Service temporarily unavailable");
         FeatureFlags.FeatureCheck(FeatureFlag.SignupEnabled);
         var usernameValid = await services.users.IsUsernameValid(request.username);
         if (!usernameValid)
