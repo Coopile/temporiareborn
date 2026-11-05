@@ -278,6 +278,14 @@ public class ApplicationGuardMiddleware
             return true;
         }
 
+        // Public profile pages are served by the frontend proxy later in the pipeline.
+        // Let those specific pages reach it even when anonymous access is otherwise disabled.
+        if (HttpMethods.IsGet(method) &&
+            System.Text.RegularExpressions.Regex.IsMatch(path, @"^/users/\d+/profile$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        {
+            return true;
+        }
+
         if (HttpMethods.IsGet(method) &&
             (path.Equals("/apisite/auth/v1/usernames/validate", StringComparison.OrdinalIgnoreCase) ||
              path.Equals("/apisite/auth/v2/metadata", StringComparison.OrdinalIgnoreCase) ||
