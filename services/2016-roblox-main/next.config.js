@@ -6,10 +6,38 @@ if (!fs.existsSync(configPath)) {
 }
 const config = JSON.parse(fs.readFileSync(configPath).toString('utf-8'));
 
+const backendUrl = (process.env.BACKEND_URL || '').trim().replace(/\\/+$/, '');
+let backendOrigin = '';
+if (backendUrl) {
+  try {
+    const parsedBackendUrl = new URL(backendUrl);
+    if (parsedBackendUrl.protocol === 'https:' || parsedBackendUrl.protocol === 'http:') {
+      backendOrigin = parsedBackendUrl.origin;
+    }
+  } catch (_) {
+    throw new Error('BACKEND_URL must be a valid absolute HTTP(S) URL.');
+  }
+}
+
 module.exports = {
   reactStrictMode: true,
   serverRuntimeConfig: config.serverRuntimeConfig,
   publicRuntimeConfig: config.publicRuntimeConfig,
+  async rewrites() {
+    // Keep Razor authentication pages on the public frontend hostname.
+    // This preserves the session cookie on the same host as the Next.js app
+    // and prevents successful signup/login from navigating to the backend
+    // Render hostname.
+    if (!backendOrigin) return [];
+    return {
+      beforeFiles: [
+        {
+          source: '/auth/:path*',
+          destination: backendOrigin + '/auth/:path*',
+        },
+      ],
+    };
+  },
   async redirects() {
     return [
       {
