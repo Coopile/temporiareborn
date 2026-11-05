@@ -6,7 +6,8 @@ if (!fs.existsSync(configPath)) {
 }
 const config = JSON.parse(fs.readFileSync(configPath).toString('utf-8'));
 
-const backendUrl = (process.env.BACKEND_URL || '').trim().replace(/\\/+$/, '');
+let backendUrl = (process.env.BACKEND_URL || '').trim();
+while (backendUrl.endsWith('/')) backendUrl = backendUrl.slice(0, -1);
 let backendOrigin = '';
 if (backendUrl) {
   try {
