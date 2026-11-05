@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { createUseStyles } from "react-jss";
 import { login } from "../../../services/auth";
-import { getMyInfo } from "../../../services/users";
 import useButtonStyles from "../../../styles/buttonStyles";
 import ActionButton from "../../actionButton";
 import GetCookie from "./getCookie";
@@ -92,13 +91,7 @@ const LoginArea = props => {
         login({
             username: usernameRef.current.value,
             password: passwordRef.current.value,
-        }).then(async () => {
-            // Do not treat a redirect/HTML response from the backend as a successful
-            // login. Confirm the new session cookie is accepted before navigating.
-            const session = await getMyInfo();
-            if (!session || !Number.isFinite(Number(session.id))) {
-                throw new Error('Login did not create a valid session. Please try again.');
-            }
+        }).then(() => {
             window.location.href = '/home';
         }).catch(e => {
             setFeedback((Array.isArray(e.response?.data?.errors) ? e.response.data.errors[0]?.message : null) || e.response?.data?.message || e.message || 'Login failed. Please try again.');
