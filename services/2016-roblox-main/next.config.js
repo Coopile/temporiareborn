@@ -42,6 +42,11 @@ module.exports = {
   async redirects() {
     return [
       {
+        source: '/auth/signup',
+        destination: 'https://temporia-ecsr-backend.onrender.com/auth/signup',
+        permanent: false,
+      },
+      {
         source: '/catalog.aspx',
         destination: '/catalog',
         permanent: true,
