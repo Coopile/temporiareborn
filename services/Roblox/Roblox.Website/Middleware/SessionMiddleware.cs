@@ -134,10 +134,15 @@ public class SessionMiddleware
                     var isPublicProfileRead = HttpMethods.IsGet(ctx.Request.Method) &&
                         (System.Text.RegularExpressions.Regex.IsMatch(currentPath, @"^/apisite/users/v1/users/\d+$") ||
                          System.Text.RegularExpressions.Regex.IsMatch(currentPath, @"^/apisite/users/v1/users/\d+/(username-history|status)$"));
+                    // Login verifies the cookie by calling this endpoint. It must be
+                    // allowed to return the authenticated session even while the user
+                    // is awaiting application approval; other protected routes remain gated.
+                    var isAuthenticatedSessionRead = HttpMethods.IsGet(ctx.Request.Method) &&
+                        currentPath == "/apisite/users/v1/users/authenticated";
 
                     // Check if user filled out new app
                     var appStatus = await users.IsUserApproved(userInfo.userId);
-                    if (!appStatus && !isPublicProfileRead && !userInfo.isAdmin && !userInfo.isModerator && !StaffFilter.IsOwner(userInfo.userId))
+                    if (!appStatus && !isPublicProfileRead && !isAuthenticatedSessionRead && !userInfo.isAdmin && !userInfo.isModerator && !StaffFilter.IsOwner(userInfo.userId))
                     {
                         if (!currentPath.StartsWith("/auth/"))
                         {
