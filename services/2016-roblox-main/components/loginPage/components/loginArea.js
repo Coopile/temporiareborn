@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { createUseStyles } from "react-jss";
 import { login } from "../../../services/auth";
+import { getMyInfo } from "../../../services/users";
 import useButtonStyles from "../../../styles/buttonStyles";
 import ActionButton from "../../actionButton";
 import GetCookie from "./getCookie";
@@ -91,7 +92,13 @@ const LoginArea = props => {
         login({
             username: usernameRef.current.value,
             password: passwordRef.current.value,
-        }).then(() => {
+        }).then(async () => {
+            // A redirected HTML page can otherwise look like a successful
+            // Axios response. Confirm the new session before navigating.
+            const session = await getMyInfo();
+            if (!session || !Number.isSafeInteger(Number(session.id)) || Number(session.id) <= 0 || typeof session.name !== 'string' || !session.name.trim()) {
+                throw new Error('Login did not create a valid session. Please check your credentials and try again.');
+            }
             window.location.href = '/home';
         }).catch(e => {
             setFeedback((Array.isArray(e.response?.data?.errors) ? e.response.data.errors[0]?.message : null) || e.response?.data?.message || e.message || 'Login failed. Please try again.');
