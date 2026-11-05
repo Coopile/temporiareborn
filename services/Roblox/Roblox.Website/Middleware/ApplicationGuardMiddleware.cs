@@ -270,9 +270,7 @@ public class ApplicationGuardMiddleware
         var method = ctx.Request.Method;
 
         if (HttpMethods.IsPost(method) &&
-            (path.Equals("/apisite/auth/v2/login", StringComparison.OrdinalIgnoreCase) ||
-             path.Equals("/apisite/auth/v2/signup", StringComparison.OrdinalIgnoreCase) ||
-             path.Equals("/apisite/users/v1/usernames/users", StringComparison.OrdinalIgnoreCase) ||
+            (             path.Equals("/apisite/users/v1/usernames/users", StringComparison.OrdinalIgnoreCase) ||
              path.Equals("/apisite/users/v1/users", StringComparison.OrdinalIgnoreCase)))
         {
             return true;
@@ -287,10 +285,7 @@ public class ApplicationGuardMiddleware
         }
 
         if (HttpMethods.IsGet(method) &&
-            (path.Equals("/apisite/auth/v1/usernames/validate", StringComparison.OrdinalIgnoreCase) ||
-             path.Equals("/apisite/auth/v2/metadata", StringComparison.OrdinalIgnoreCase) ||
-             path.Equals("/apisite/auth/v2/passwords/current-status", StringComparison.OrdinalIgnoreCase) ||
-             System.Text.RegularExpressions.Regex.IsMatch(path, @"^/apisite/users/v1/users/\d+(?:/(?:username-history|status))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
+            (             System.Text.RegularExpressions.Regex.IsMatch(path, @"^/apisite/users/v1/users/\d+(?:/(?:username-history|status))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
         {
             return true;
         }
