@@ -282,7 +282,7 @@ public class ApplicationGuardMiddleware
             (path.Equals("/apisite/auth/v1/usernames/validate", StringComparison.OrdinalIgnoreCase) ||
              path.Equals("/apisite/auth/v2/metadata", StringComparison.OrdinalIgnoreCase) ||
              path.Equals("/apisite/auth/v2/passwords/current-status", StringComparison.OrdinalIgnoreCase) ||
-             System.Text.RegularExpressions.Regex.IsMatch(path, @"^/apisite/users/v1/users/\\d+(?:/(?:username-history|status))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
+             System.Text.RegularExpressions.Regex.IsMatch(path, @"^/apisite/users/v1/users/\d+(?:/(?:username-history|status))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
         {
             return true;
         }
