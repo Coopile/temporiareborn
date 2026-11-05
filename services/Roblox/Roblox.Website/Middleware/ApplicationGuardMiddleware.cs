@@ -276,6 +276,16 @@ public class ApplicationGuardMiddleware
             return true;
         }
 
+        // Login and signup must be reachable before a session exists. If the
+        // application guard redirects these API calls to /auth/home, browser
+        // requests can receive HTML with a 200 response and appear successful.
+        if (HttpMethods.IsPost(method) &&
+            (path.Equals("/apisite/auth/v2/login", StringComparison.OrdinalIgnoreCase) ||
+             path.Equals("/apisite/auth/v2/signup", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
         // Public profile pages are served by the frontend proxy later in the pipeline.
         // Let those specific pages reach it even when anonymous access is otherwise disabled.
         if (HttpMethods.IsGet(method) &&
