@@ -48,9 +48,14 @@ const GlobalAlert = props => {
       }
     }
     getAlert().then(msg => {
-      msg.CreatedAt = Date.now();
-      sessionStorage.setItem(alertStorageKey, JSON.stringify(msg));
-      setAlert(msg);
+      // A backend redirect/error page can arrive as HTML instead of JSON.
+      // Never mutate or cache a non-object response as an alert.
+      if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
+        throw new Error('Global alert endpoint returned an invalid response.');
+      }
+      const safeAlert = { ...msg, CreatedAt: Date.now() };
+      sessionStorage.setItem(alertStorageKey, JSON.stringify(safeAlert));
+      setAlert(safeAlert);
     }).catch(e => {
       console.error('[error] could not fetch global alert:',e);
     })

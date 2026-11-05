@@ -290,8 +290,9 @@ public class UsersService : ServiceBase, IService
     /// <returns></returns>
     public async Task<bool> IsUsernameValid(string nameToCheck)
     {
-        if (string.IsNullOrEmpty(nameToCheck) || string.IsNullOrWhiteSpace(nameToCheck)) return false;
-        if (nameToCheck.Length >= 21 || nameToCheck.Length < 3) return false;
+        if (string.IsNullOrWhiteSpace(nameToCheck)) return false;
+        nameToCheck = nameToCheck.Normalize(System.Text.NormalizationForm.FormKC);
+        if (nameToCheck.Length > 20 || nameToCheck.Length < 3) return false;
         // Check start/end
         foreach (var badCharacter in UsernameCannotStartOrEndWith)
         {
@@ -309,15 +310,8 @@ public class UsersService : ServiceBase, IService
             if (normalizedName[i-1] == ' ' && normalizedName[i] == ' ') return false;
         }
 
-        // world filter, removing spaces and other words
-        var lowerName = string.Join("", nameToCheck.ToLower().Split(" "));
-        if (lowerName.Contains("nigg") || lowerName.Contains("n1gg") || lowerName.Contains("niigg") || lowerName.Contains("n11gg"))
-            return false;
-        if (lowerName.Contains("porn") || lowerName.Contains("p0rn"))
-            return false;
-        if (lowerName.Contains("kike") || lowerName.Contains("goy"))
-            return false;
-        if (lowerName.Contains("tranny") || lowerName.Contains("fag") || lowerName.Contains("goblina") || lowerName.Contains("dyke") || lowerName.Contains("dick") || lowerName.Contains("cock") || lowerName.Contains("c0ck") || lowerName.Contains("d1ck") || lowerName.Contains("hitler") || lowerName.Contains("hitier"))
+        // Shared normalized text filter also catches common number/symbol substitutions.
+        if (TextModeration.ContainsBlockedText(nameToCheck))
             return false;
         
         // mod blocked
@@ -533,6 +527,8 @@ public class UsersService : ServiceBase, IService
             // Validation on non-null status
             if (newStatus.Length > 255) throw new StatusTooLongException();
             if (newStatus.Length <= 3) throw new StatusTooLongException();
+            if (TextModeration.ContainsBlockedText(newStatus))
+                throw new RobloxException(400, 0, "Your status contains text that is not allowed.");
         }
 
         await InsertAsync("user_status", new
@@ -544,6 +540,8 @@ public class UsersService : ServiceBase, IService
 
     public async Task SetUserDescription(long userId, string newDescription)
     {
+        if (TextModeration.ContainsBlockedText(newDescription))
+            throw new RobloxException(400, 0, "Your description contains text that is not allowed.");
         await db.ExecuteAsync("UPDATE \"user\" SET description = :description WHERE id = :id", new
         {
             id = userId,
@@ -1035,10 +1033,21 @@ public class UsersService : ServiceBase, IService
                 userId = userId,
             };
         });
-        // Render outside transaction to prevent deadlock/unnecessary locks
+        // Render outside transaction to prevent deadlock/unnecessary locks.
+        // Rendering is not part of account creation: a missing/unavailable RCCService
+        // must not leave a newly-created user without a successful signup response.
 #if !DEBUG
-        using var av = ServiceProvider.GetOrCreate<AvatarService>();
-        await av.RedrawAvatar(result.userId, Roblox.Configuration.SignupAvatarAssetIds);
+        try
+        {
+            using var av = ServiceProvider.GetOrCreate<AvatarService>();
+            await av.RedrawAvatar(result.userId, Roblox.Configuration.SignupAvatarAssetIds);
+        }
+        catch (Exception e)
+        {
+            Writer.Info(LogGroup.SignUp,
+                "Default avatar render failed for newly-created user {0}; signup will continue. error={1}\n{2}",
+                result.userId, e.Message, e.StackTrace);
+        }
 #endif
         return result;
     }

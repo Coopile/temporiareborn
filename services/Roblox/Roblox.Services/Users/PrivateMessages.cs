@@ -74,6 +74,8 @@ public class PrivateMessagesService : ServiceBase, IService
     public async Task CreateMessage(long recipientUserId, long senderUserId, string subject, string body,
         long? replyMessageId = null, bool includePreviousMessage = false)
     {
+        if (TextModeration.ContainsBlockedText(subject) || TextModeration.ContainsBlockedText(body))
+            throw new ArgumentException("Your message contains text that is not allowed.");
         var realBody = body;
         var realSubject = subject;
         if (replyMessageId != null)

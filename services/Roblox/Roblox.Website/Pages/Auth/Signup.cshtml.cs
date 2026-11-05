@@ -189,7 +189,7 @@ public class Signup : RobloxPageModel
         var usernameValid = await services.users.IsUsernameValid(username);
         if (!usernameValid)
         {
-            errorMessage = "Invalid Username. It must start and end with an alpha-numeric character, be between 3 and 21 characters, and contain at most one special character (space, period, or underscore). There are also some words that cannot be used in usernames.";
+            errorMessage = "Invalid username. Use 3-20 characters, start and end with a letter or number, and use only letters, numbers, spaces, periods, or underscores. Some words are not allowed.";
             return Page();
         }
 
