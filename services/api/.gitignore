@@ -8,3 +8,4 @@ tmp
 node_modules
 storage
 public/RobloxApp
+/services/api/config.json
