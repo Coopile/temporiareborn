@@ -70,10 +70,10 @@ const UserProfileStore = createContainer(() => {
       if (active) setFollowingsCount(value);
     }).catch(() => {});
     getFriends({ userId }).then(value => {
-      if (active) setFriends(value);
+      if (active) setFriends(Array.isArray(value) ? value : []);
     }).catch(() => {});
     getUserGroups({ userId }).then(value => {
-      if (active) setGroups(value);
+      if (active) setGroups(Array.isArray(value) ? value : []);
     }).catch(() => {});
     getUserGames({ userId, cursor: '' }).then(value => {
       if (active) setCreatedGames(value.data);
