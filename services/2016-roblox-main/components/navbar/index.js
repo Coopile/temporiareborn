@@ -2,8 +2,8 @@ import React, { useRef } from "react";
 import { createUseStyles } from "react-jss";
 import { getTheme, themeType } from "../../services/theme";
 import AuthenticationStore from "../../stores/authentication";
-import LoginModalStore from "../../stores/loginModal";
 import NavigationStore from "../../stores/navigation";
+import LoginModalStore from "../../stores/loginModal";
 import NavSideBar from "../navSidebar";
 import LoggedInArea from "./components/loggedinArea";
 import LoginArea from "./components/loginArea";
@@ -43,12 +43,14 @@ const Navbar = () => {
     theme: getTheme(),
   });
   const authStore = AuthenticationStore.useContainer();
+  const navigationStore = NavigationStore.useContainer();
   const mainNavBarRef = useRef(null);
 
   return <div className={s.wrapper + ' navbar-wrapper-main'}>
     <nav className={`navbar fixed-top navbar-expand-lg ${s.navbar}`} ref={mainNavBarRef}>
       <div className={`${s.navContainer} container-fluid temporia-nav-layout`}>
         <div className='temporia-nav-left'>
+          {authStore.isAuthenticated && <button type='button' className='temporia-mobile-menu' aria-label={navigationStore.isSidebarOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={navigationStore.isSidebarOpen ? 'true' : 'false'} onClick={() => navigationStore.setIsSidebarOpen(!navigationStore.isSidebarOpen)}><span aria-hidden='true'>☰</span></button>}
           <Logo></Logo>
           <NavigationLinks></NavigationLinks>
           <Search></Search>
