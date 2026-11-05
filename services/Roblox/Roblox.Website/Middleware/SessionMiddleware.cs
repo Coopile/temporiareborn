@@ -132,8 +132,8 @@ public class SessionMiddleware
                     // completed the application flow. Do not redirect JSON requests to Razor HTML:
                     // the frontend expects these endpoints to return profile data or a real 404.
                     var isPublicProfileRead = HttpMethods.IsGet(ctx.Request.Method) &&
-                        (System.Text.RegularExpressions.Regex.IsMatch(currentPath, @"^/apisite/users/v1/users/\\d+$") ||
-                         System.Text.RegularExpressions.Regex.IsMatch(currentPath, @"^/apisite/users/v1/users/\\d+/(username-history|status)$"));
+                        (System.Text.RegularExpressions.Regex.IsMatch(currentPath, @"^/apisite/users/v1/users/\d+$") ||
+                         System.Text.RegularExpressions.Regex.IsMatch(currentPath, @"^/apisite/users/v1/users/\d+/(username-history|status)$"));
 
                     // Check if user filled out new app
                     var appStatus = await users.IsUserApproved(userInfo.userId);
