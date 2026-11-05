@@ -37,7 +37,10 @@ const UserProfile = props => {
     store.getFriendStatus(auth.userId);
   }, [store.userId, auth.userId, auth.isPending]);
 
-  if (!store.userId || store.isLoading || auth.isPending) {
+  // The userId is assigned in an effect. During the render immediately after
+  // that assignment, the store's loading effect has not run yet; keep the
+  // profile in its loading state instead of incorrectly showing the 404 page.
+  if (!store.userId || store.isLoading || auth.isPending || (!store.userInfo && !store.lastError)) {
     return <div className='container py-4' role='status'>Loading profile...</div>;
   }
   if (store.lastError || !store.userInfo || store.userInfo.isBanned) {
