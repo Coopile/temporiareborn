@@ -6,7 +6,7 @@ if (!fs.existsSync(configPath)) {
 }
 const config = JSON.parse(fs.readFileSync(configPath).toString('utf-8'));
 
-let backendUrl = (process.env.BACKEND_URL || '').trim();
+let backendUrl = (process.env.BACKEND_URL || config.publicRuntimeConfig?.backend?.baseUrl || 'https://temporia-ecsr-backend.onrender.com').trim();
 while (backendUrl.endsWith('/')) backendUrl = backendUrl.slice(0, -1);
 let backendOrigin = '';
 if (backendUrl) {
@@ -33,6 +33,12 @@ module.exports = {
     return {
       beforeFiles: [
         {
+          // Serve the original ECSR home/signup screen on the frontend host.
+          // This keeps its session cookie on the same host as Temporia login.
+          source: '/auth/signup',
+          destination: backendOrigin + '/home',
+        },
+        {
           source: '/auth/:path*',
           destination: backendOrigin + '/auth/:path*',
         },
@@ -41,11 +47,6 @@ module.exports = {
   },
   async redirects() {
     return [
-      {
-        source: '/auth/signup',
-        destination: 'https://temporia-ecsr-backend.onrender.com/home',
-        permanent: false,
-      },
       {
         source: '/catalog.aspx',
         destination: '/catalog',
