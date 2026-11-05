@@ -10,6 +10,7 @@ const UserProfileStore = createContainer(() => {
   const [userId, setUserId] = useState(null);
   const [username, setUsername] = useState(null);
   const [lastError, setLastError] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
   const [userInfo, setUserInfo] = useState(null);
   const [status, setStatus] = useState(null);
   const [previousNames, setPreviousNames] = useState(null);
@@ -23,26 +24,67 @@ const UserProfileStore = createContainer(() => {
   const [isFollowing, setIsFollowing] = useState(null);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) {
+      setIsLoading(false);
+      return;
+    }
+
+    let active = true;
+    setIsLoading(true);
+    setLastError(null);
+    setUserInfo(null);
+    setUsername(null);
+    setStatus(null);
+    setPreviousNames(null);
+    setFriends(null);
+    setFollowersCount(null);
+    setFollowingsCount(null);
+    setFriendStatus(null);
+    setGroups(null);
+    setCreatedGames(null);
+    setIsFollowing(null);
+    setTab('About');
+
     getUserInfo({ userId }).then(result => {
+      if (!active) return;
       setUserInfo(result);
       setUsername(result.name);
-    }).catch(e => {
-      setLastError('InvalidUserId');
+    }).catch(() => {
+      if (active) setLastError('InvalidUserId');
+    }).finally(() => {
+      if (active) setIsLoading(false);
     });
-    getPreviousUsernames({ userId: userId }).then(setPreviousNames);
-    if (getFlag('userProfileUserStatusEnabled', false))
-      getUserStatus({ userId }).then(setStatus);
-    getFollowersCount({ userId }).then(setFollowersCount);
-    getFollowingsCount({ userId }).then(setFollowingsCount);
-    getFriends({ userId }).then(setFriends);
-    getUserGroups({ userId }).then(setGroups);
-    getUserGames({ userId, cursor: '' }).then(d => {
-      setCreatedGames(d.data);
-    });
-    isAuthenticatedUserFollowingUserId({
-      userId,
-    }).then(setIsFollowing);
+
+    getPreviousUsernames({ userId }).then(value => {
+      if (active) setPreviousNames(value);
+    }).catch(() => {});
+    if (getFlag('userProfileUserStatusEnabled', false)) {
+      getUserStatus({ userId }).then(value => {
+        if (active) setStatus(value);
+      }).catch(() => {});
+    }
+    getFollowersCount({ userId }).then(value => {
+      if (active) setFollowersCount(value);
+    }).catch(() => {});
+    getFollowingsCount({ userId }).then(value => {
+      if (active) setFollowingsCount(value);
+    }).catch(() => {});
+    getFriends({ userId }).then(value => {
+      if (active) setFriends(value);
+    }).catch(() => {});
+    getUserGroups({ userId }).then(value => {
+      if (active) setGroups(value);
+    }).catch(() => {});
+    getUserGames({ userId, cursor: '' }).then(value => {
+      if (active) setCreatedGames(value.data);
+    }).catch(() => {});
+    isAuthenticatedUserFollowingUserId({ userId }).then(value => {
+      if (active) setIsFollowing(value);
+    }).catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, [userId]);
 
   return {
@@ -51,6 +93,7 @@ const UserProfileStore = createContainer(() => {
 
     lastError,
     setLastError,
+    isLoading,
 
     username,
     userInfo,
@@ -84,7 +127,7 @@ const UserProfileStore = createContainer(() => {
     setIsFollowing,
 
     getFriendStatus: (authenticatedUserId) => {
-      getFriendStatus({ authenticatedUserId, userId }).then(setFriendStatus);
+      getFriendStatus({ authenticatedUserId, userId }).then(setFriendStatus).catch(() => {});
     },
   }
 });

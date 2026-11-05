@@ -29,18 +29,18 @@ const UserProfile = props => {
   const store = UserProfileStore.useContainer();
   const auth = AuthenticationStore.useContainer();
   useEffect(() => {
-    store.setUserId(props.userId);
-  }, [props]);
+    store.setUserId(props.userId || null);
+  }, [props.userId]);
 
   useEffect(() => {
     if (auth.isPending || !auth.userId || !store.userId) return;
     store.getFriendStatus(auth.userId);
   }, [store.userId, auth.userId, auth.isPending]);
 
-  if (!store.userId || !store.userInfo || auth.isPending) {
-    return null;
+  if (!store.userId || store.isLoading || auth.isPending) {
+    return <div className='container py-4' role='status'>Loading profile...</div>;
   }
-  if (store.userInfo.isBanned) {
+  if (store.lastError || !store.userInfo || store.userInfo.isBanned) {
     return <NotFoundPage/>
   }
   return <div className='container'>
