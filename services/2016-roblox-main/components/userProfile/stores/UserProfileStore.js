@@ -47,6 +47,9 @@ const UserProfileStore = createContainer(() => {
 
     getUserInfo({ userId }).then(result => {
       if (!active) return;
+      if (!result || typeof result !== 'object' || !Number.isFinite(Number(result.id)) || typeof result.name !== 'string') {
+        throw new Error('User endpoint returned an invalid profile.');
+      }
       setUserInfo(result);
       setUsername(result.name);
     }).catch(() => {
@@ -76,8 +79,10 @@ const UserProfileStore = createContainer(() => {
       if (active) setGroups(Array.isArray(value) ? value : []);
     }).catch(() => {});
     getUserGames({ userId, cursor: '' }).then(value => {
-      if (active) setCreatedGames(value.data);
-    }).catch(() => {});
+      if (active) setCreatedGames(value && Array.isArray(value.data) ? value.data : []);
+    }).catch(() => {
+      if (active) setCreatedGames([]);
+    });
     isAuthenticatedUserFollowingUserId({ userId }).then(value => {
       if (active) setIsFollowing(value);
     }).catch(() => {});
