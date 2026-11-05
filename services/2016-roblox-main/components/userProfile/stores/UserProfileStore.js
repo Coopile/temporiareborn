@@ -29,6 +29,15 @@ const UserProfileStore = createContainer(() => {
       return;
     }
 
+    const requestedUserId = Number(userId);
+    if (!Number.isSafeInteger(requestedUserId) || requestedUserId <= 0) {
+      setUserInfo(null);
+      setUsername(null);
+      setLastError('InvalidUserId');
+      setIsLoading(false);
+      return;
+    }
+
     let active = true;
     setIsLoading(true);
     setLastError(null);
@@ -47,8 +56,13 @@ const UserProfileStore = createContainer(() => {
 
     getUserInfo({ userId }).then(result => {
       if (!active) return;
-      if (!result || typeof result !== 'object' || !Number.isFinite(Number(result.id)) || typeof result.name !== 'string') {
-        throw new Error('User endpoint returned an invalid profile.');
+      // Never render a fallback or mismatched account as the requested profile.
+      // A successful HTTP response alone does not prove this user ID exists.
+      if (!result || typeof result !== 'object' ||
+          !Number.isSafeInteger(Number(result.id)) ||
+          Number(result.id) !== requestedUserId ||
+          typeof result.name !== 'string' || !result.name.trim()) {
+        throw new Error('User endpoint returned an invalid or mismatched profile.');
       }
       setUserInfo(result);
       setUsername(result.name);
