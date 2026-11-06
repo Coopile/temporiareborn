@@ -27,10 +27,10 @@ const useButtonStyles = createUseStyles({
     width: '100%',
     paddingTop: '5px',
     paddingBottom: '5px',
-    background: 'linear-gradient(0deg, rgba(31,109,56,1) 0%, rgba(39,132,71,1) 100%)', // Temporia green
-    border: '1px solid #18562d',
+    background: 'linear-gradient(0deg, rgba(8,79,192,1) 0%, rgba(5,103,234,1) 100%)', // #0567ea #084fc0
+    border: '1px solid #084ea6',
     '&:hover': {
-      background: 'linear-gradient(0deg, rgba(24,86,45,1) 0%, rgba(39,132,71,1) 100%)',
+      background: 'linear-gradient(0deg, rgba(2,73,198,1) 0%, rgba(7,147,253,1) 100%); ',
     },
   },
   badPurchaseRow: {

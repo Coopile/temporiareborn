@@ -90,7 +90,7 @@ const GroupSquareStat = props => {
 
 const useGroupSquareStyles = createUseStyles({
   iconCard: {
-    background: '#278447',
+    background: '#0074bd',
     borderRadius: 0,
     height: '100%',
   },

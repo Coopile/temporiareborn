@@ -201,7 +201,7 @@ public class ChatService : ServiceBase, IService
             {
                 try
                 {
-                    var data = JsonSerializer.Deserialize<T>(msg.Message.ToString());
+                    var data = JsonSerializer.Deserialize<T>(msg.Message);
                     if (data != null)
                     {
                         handler(data);
@@ -355,8 +355,6 @@ public class ChatService : ServiceBase, IService
             throw new RobloxException(400, 0, "Message cannot be empty.");
         if (message.Length > 255)
             throw new RobloxException(400, 0, "Message is too long.");
-        if (TextModeration.ContainsBlockedText(message))
-            throw new RobloxException(400, 0, "Your message contains text that is not allowed.");
 
         // Permissions
         if (!await IsUserInConversation(conversationId, userId))

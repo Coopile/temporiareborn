@@ -6,7 +6,7 @@ import LoginArea from "./components/loginArea";
 import SignUpArea from "./components/signUpArea";
 
 const Login = () => {
-    return <div className='container temporia-login-page'>
+    return <div className='container'>
         <div className='row'>
             <div className='col-12 col-lg-6 divider-right'>
                 <LoginArea></LoginArea>

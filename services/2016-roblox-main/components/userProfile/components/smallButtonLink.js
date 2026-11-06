@@ -6,7 +6,7 @@ const useStyles = createUseStyles({
     textAlign: 'center',
   },
   buttonWrapper: {
-    background: '#36a65e',
+    background: '#00A2FF',
     width: '100%',
     color: 'white',
     textAlign: 'center',

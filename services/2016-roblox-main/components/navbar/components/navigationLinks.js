@@ -58,7 +58,7 @@ const LinkEntry = props => {
 
 const NavigationLinks = props => {
   const s = useStyles();
-  return <div className={`${s.col} temporia-navigation-links`}>
+  return <div className={`${s.col} col-10 col-lg-5`}>
     <div className={s.container}>
       <div className='row'>
         <LinkEntry url='games'>Games</LinkEntry>

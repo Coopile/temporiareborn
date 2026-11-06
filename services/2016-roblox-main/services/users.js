@@ -23,28 +23,12 @@ export const updateStatus = ({ newStatus, userId }) => {
 
 export const getPreviousUsernames = async ({ userId }) => {
   let cursor = '';
-  const names = [];
-  const seenCursors = new Set();
-
-  // A malformed/HTML response must not turn undefined into an endless cursor.
-  for (let page = 0; page < 20; page++) {
-    const results = await request('GET', getFullUrl('users', '/v1/users/' + userId + '/username-history?limit=100&cursor=' + encodeURIComponent(cursor)));
-    const payload = results && results.data;
-    if (!payload || typeof payload !== 'object' || !Array.isArray(payload.data)) {
-      throw new Error('Username history endpoint returned an invalid response.');
-    }
-
-    payload.data.forEach(v => {
-      if (v && typeof v.name === 'string') names.push(v.name);
-    });
-
-    const nextCursor = payload.nextPageCursor;
-    if (nextCursor === null || nextCursor === undefined || nextCursor === '') break;
-    if (typeof nextCursor !== 'string' || seenCursors.has(nextCursor)) break;
-    seenCursors.add(nextCursor);
-    cursor = nextCursor;
-  }
-
+  let names = [];
+  do {
+    let results = await request('GET', getFullUrl('users', '/v1/users/' + userId + '/username-history?limit=100&cursor=' + encodeURIComponent(cursor)));
+    results.data.data.forEach(v => names.push(v.name));
+    cursor = results.data.nextPageCursor;
+  } while (cursor !== null);
   return names;
 }
 

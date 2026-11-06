@@ -29,21 +29,18 @@ const UserProfile = props => {
   const store = UserProfileStore.useContainer();
   const auth = AuthenticationStore.useContainer();
   useEffect(() => {
-    store.setUserId(props.userId || null);
-  }, [props.userId]);
+    store.setUserId(props.userId);
+  }, [props]);
 
   useEffect(() => {
     if (auth.isPending || !auth.userId || !store.userId) return;
     store.getFriendStatus(auth.userId);
   }, [store.userId, auth.userId, auth.isPending]);
 
-  // The userId is assigned in an effect. During the render immediately after
-  // that assignment, the store's loading effect has not run yet; keep the
-  // profile in its loading state instead of incorrectly showing the 404 page.
-  if (!store.userId || store.isLoading || auth.isPending || (!store.userInfo && !store.lastError)) {
-    return <div className='container py-4' role='status'>Loading profile...</div>;
+  if (!store.userId || !store.userInfo || auth.isPending) {
+    return null;
   }
-  if (store.lastError || !store.userInfo || store.userInfo.isBanned) {
+  if (store.userInfo.isBanned) {
     return <NotFoundPage/>
   }
   return <div className='container'>

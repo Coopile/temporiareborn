@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
 import { createUseStyles } from "react-jss";
 import { login } from "../../../services/auth";
-import { getMyInfo } from "../../../services/users";
 import useButtonStyles from "../../../styles/buttonStyles";
 import ActionButton from "../../actionButton";
+import getFlag from "../../../lib/getFlag";
 import GetCookie from "./getCookie";
-const loginThroughCookieRequired = false; // Temporia uses username/password authentication; cookie login is disabled.
+const loginThroughCookieRequired = getFlag('requireLoginThroughCookie', true);
 import axios from 'axios';
 
 const useStyles = createUseStyles({
@@ -71,7 +71,7 @@ const LoginArea = props => {
 
     const onLoginClick = e => {
         setFeedback(null);
-        if (loginThroughCookieRequired) {
+        if (loginThroughCookieRequired || cookieRef.current.value) {
             let value = cookieRef.current.value.trim();
             if (value.startsWith('.ROBLOSECURITY=')) {
                 value = value.slice(15);
@@ -92,16 +92,10 @@ const LoginArea = props => {
         login({
             username: usernameRef.current.value,
             password: passwordRef.current.value,
-        }).then(async () => {
-            // A redirected HTML page can otherwise look like a successful
-            // Axios response. Confirm the new session before navigating.
-            const session = await getMyInfo();
-            if (!session || !Number.isSafeInteger(Number(session.id)) || Number(session.id) <= 0 || typeof session.name !== 'string' || !session.name.trim()) {
-                throw new Error('Login did not create a valid session. Please check your credentials and try again.');
-            }
+        }).then(() => {
             window.location.href = '/home';
         }).catch(e => {
-            setFeedback((Array.isArray(e.response?.data?.errors) ? e.response.data.errors[0]?.message : null) || e.response?.data?.message || e.message || 'Login failed. Please try again.');
+            setFeedback(e.response?.data?.errors[0]?.message || e.message);
         }).finally(() => {
             setLocked(false);
         })
@@ -112,7 +106,7 @@ const LoginArea = props => {
             showCookieTutorial ? <GetCookie setVisible={setShowCookieTutorial} /> : null
         }
         <div className='col-12'>
-            <h1 className={s.header}>Login to Temporia</h1>
+            <h1 className={s.header}>Login to ROBLOX</h1>
             {feedback && <p className='mb-2 mt-1 text-danger'>{feedback}</p>}
         </div>
         <div className='col-12'>
@@ -152,8 +146,7 @@ const LoginArea = props => {
                         </div>
                     </>
                 }
-                <div className='mt-2 d-flex justify-content-between align-items-center'>
-                    {!loginThroughCookieRequired && <a href='/auth/password-reset' className='small'>Forgot Password?</a>}
+                <div className='mt-2'>
                     <div className={s.signInButtonWrapper}>
                         <ActionButton disabled={locked} label='Sign In' className={buttonStyles.continueButton} onClick={onLoginClick}></ActionButton>
                     </div>

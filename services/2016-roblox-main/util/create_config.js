@@ -1,24 +1,21 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-
 const configPath = path.join(__dirname, '../config.json');
 
 const main = () => {
-  const backendBaseUrl = (process.env.BACKEND_URL || 'http://localhost:5000').replace(/\/+$/, '');
-  const backendUrl = new URL(backendBaseUrl);
-  if (!['http:', 'https:'].includes(backendUrl.protocol)) {
-    throw new Error('BACKEND_URL must start with http:// or https://');
+  if (fs.existsSync(configPath)) {
+    console.error('config.json already exists at this path:', configPath, '\n\nIf you want to create a fresh config, manually delete or move this file first, then run this script again.');
+    return
   }
-
-  const config = {
-    serverRuntimeConfig: {
+  fs.writeFileSync(configPath, JSON.stringify({
+    "serverRuntimeConfig": {
       backend: {
         csrfKey: crypto.randomBytes(64).toString('base64'),
-      },
+      }
     },
-    publicRuntimeConfig: {
-      backend: {
+    "publicRuntimeConfig": {
+      "backend": {
         proxyEnabled: true,
         flags: {
           myAccountPage2016Enabled: true,
@@ -35,16 +32,14 @@ const main = () => {
           gameGenreFilterSupported: true,
           avatarPageOutfitCreatedAtAvailable: false,
           catalogDetailsPageOwnersTabEnabled: false,
-          requireLoginThroughCookie: false,
         },
-        baseUrl: backendBaseUrl,
-        apiFormat: backendBaseUrl + '/apisite/{0}{1}',
-      },
+        "baseUrl": "https://www.roblox.com",
+        "apiFormat": "https://{0}.roblox.com{1}"
+      }
     },
-  };
-
-  fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
-  console.log('Frontend config generated. Backend URL:', backendBaseUrl);
-};
+  }));
+  console.log('config.json created at this path:', configPath);
+  return 0
+}
 
 main();

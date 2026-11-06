@@ -54,68 +54,53 @@ const useLoginModalStyles = createUseStyles({
   },
 });
 
-const getLoginErrorMessage = error => {
-  const data = error?.response?.data;
-  const apiMessage = Array.isArray(data?.errors)
-    ? data.errors.find(item => item && typeof item.message === 'string')?.message
-    : null;
-
-  if (apiMessage) return apiMessage;
-  if (typeof data?.message === 'string') return data.message;
-  if (error?.response?.status) {
-    return 'Login failed (' + error.response.status + '). Check your username and password, then try again.';
-  }
-  return error?.message || 'Unable to reach the login service. Please try again.';
-};
-
 const LoginModal = props => {
   const s = useLoginModalStyles();
   const userRef = useRef(null);
   const passRef = useRef(null);
-  const [locked, setLocked] = useState(false);
+  const [locked, setLocked] = useState(null);
   const [error, setError] = useState(null);
 
-  const submitLogin = async e => {
-    e.preventDefault();
-    if (locked) return;
-
-    setError(null);
-    setLocked(true);
-    try {
-      await login({
-        username: userRef.current?.value || '',
-        password: passRef.current?.value || '',
-      });
-      window.location.reload();
-    } catch (e) {
-      setError(getLoginErrorMessage(e));
-      setLocked(false);
-    }
-  };
-
   return <div className={s.wrapper}>
-    <form className={s.card} onSubmit={submitLogin}>
+    <div className={s.card}>
       {error && <p className='text-danger mb-0'>{error}</p>}
-      <input ref={userRef} className={`form-control ${s.input}`} type='text' placeholder='Username' autoComplete='username' disabled={locked} />
-      <input ref={passRef} className={`form-control ${s.input}`} type='password' placeholder='Password' autoComplete='current-password' disabled={locked} />
+      <input ref={userRef} className={`form-control ${s.input}`} type='text' placeholder='Username'></input>
+      <input ref={passRef} className={`form-control ${s.input}`} type='password' placeholder='Password'></input>
       <div className='row'>
         <div className='col-6'>
-          <button type='submit' disabled={locked} className={`btn ${s.btnPrimary} ${s.btn}`}>
-            {locked ? 'Logging in…' : 'Log In'}
-          </button>
+          <button disabled={locked} className={`btn ${s.btnPrimary} ${s.btn}`} onClick={(e) => {
+            e.preventDefault();
+            setLocked(true);
+            const username = userRef.current.value;
+            const password = passRef.current.value;
+            login({ username, password }).then(userInfo => {
+              console.log(userInfo);
+              window.location.reload();
+            })
+              .catch(e => {
+                if (e.response && e.response.data) {
+                  setError(e.response.data.errors[0].message);
+                } else {
+                  setError(e.message);
+                }
+              })
+              .finally(() => {
+                setLocked(false);
+              })
+          }}>Log In</button>
         </div>
         <div className='col-6'>
-          <button type='button' disabled={locked} className={`btn ${s.btnSecondary} ${s.btn}`} onClick={() => { window.location.href = '/auth/signup'; }}>Sign up</button>
+          <button className={`btn ${s.btnSecondary} ${s.btn}`}>Sign up</button>
         </div>
       </div>
       <div className='row mt-2'>
         <div className='col-12'>
           <p>
-            <a className={s.forgotPass} href='/auth/password-reset'>Forgot Password?</a>
+            <a className={s.forgotPass} href='/Login/ResetPasswordRequest.aspx'>Forgot Password?</a>
           </p>
         </div>
       </div>
-    </form>
+    </div>
   </div>
 }
 

@@ -17,12 +17,12 @@ const useSelectorStyles = createUseStyles({
     userSelect: 'none',
     cursor: 'pointer',
     '&:hover': {
-      background: '#27914d',
+      background: '#01a2fd',
       color: '#ffffff',
     },
   },
   selectorOpen: {
-    background: '#27914d',
+    background: '#01a2fd',
     color: '#ffffff',
   },
   selectorCaret: {
@@ -41,7 +41,7 @@ const useSelectorStyles = createUseStyles({
     userSelect: 'none',
     fontSize: '16px',
     '&:hover': {
-      boxShadow: '4px 0 0 0 #36a65e inset',
+      boxShadow: '4px 0 0 0 #00a2ff inset',
     },
   },
 });

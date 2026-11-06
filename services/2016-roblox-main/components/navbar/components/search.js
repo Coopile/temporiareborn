@@ -24,7 +24,7 @@ const useSuggestionEntryStyles = createUseStyles({
     fontWeight: 400,
     color: 'rgb(52, 52, 52)',
     '&:hover': {
-      boxShadow: '4px 0 0 0 #36a65e inset',
+      boxShadow: '4px 0 0 0 #00a2ff inset',
     },
   },
   link: {
@@ -99,7 +99,7 @@ const Search = props => {
     setShowSearchThing(query !== '');
   }, [query]);
 
-  return <div className='temporia-search'>
+  return <div className='col-12 col-lg-5'>
     <div style={{ width: '100%' }}>
       <div className={s.wrapper}>
         <input ref={inputRef} value={query} className={`form-control ${s.searchInput}`} placeholder='Search' onInput={(v) => {

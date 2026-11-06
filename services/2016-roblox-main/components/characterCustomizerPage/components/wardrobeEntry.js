@@ -50,7 +50,7 @@ const useEntryStyles = createUseStyles({
     color: '#666',
   },
   assetType: {
-    color: '#267a43',
+    color: '#0055b3',
   },
   assetTypeWrapper: {
     fontSize: '12px',

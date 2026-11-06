@@ -45,7 +45,7 @@ const csrfValid = (req) => {
 }
 
 export default function handler(req, res) {
-  if (!getFlag('requireLoginThroughCookie', false)) {
+  if (!getFlag('requireLoginThroughCookie', true)) {
     res.status(500).json({
       success: false,
     });

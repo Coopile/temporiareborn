@@ -38,7 +38,7 @@ const useStyles = createUseStyles({
   },
   count: {
     background: '#e0f1fc',
-    border: '1px solid #77a987',
+    border: '1px solid #84a5c9',
     paddingLeft: '4px',
     paddingRight: '4px',
   },

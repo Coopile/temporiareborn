@@ -5,7 +5,7 @@ const useForumStyles = createUseStyles({
 
   },
   headerRow: {
-    background: '#1f6d38',
+    background: '#29508d',
     '& th': {
       fontSize: '1.25rem',
       color: '#fff',

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createUseStyles } from "react-jss";
+import { getBaseUrl } from "../../lib/request";
 import { reportImageFail } from "../../services/metrics";
 import { multiGetUserHeadshots } from "../../services/thumbnails";
 
@@ -11,44 +12,41 @@ const useStyles = createUseStyles({
     height: 'auto',
     display: 'block',
   },
-});
+})
 
 /**
  * Player headshot
- * @param {{id: number; name: string; size?: string;}} props
+ * @param {{id: number; name: string; size?: string;}} props 
+ * @returns 
  */
 const PlayerHeadshot = (props) => {
   const s = useStyles();
   const size = props.size || 420;
-  const placeholder = '/img/placeholder.png';
-  const [image, setImage] = useState(placeholder);
-
+  const [image, setImage] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
   useEffect(() => {
-    let active = true;
-    setImage(placeholder);
+    setRetryCount(0);
     multiGetUserHeadshots({
       userIds: [props.id],
       size: size + 'x' + size,
-    }).then(results => {
-      const result = results.find(v => v.targetId == props.id);
-      if (active && result && result.imageUrl) {
-        setImage(result.imageUrl);
+    }).then(image => {
+      let u = image.find(v => v.targetId == props.id);
+      if (u && u.imageUrl) {
+        setImage(u.imageUrl);
       }
-    }).catch(error => {
-      console.warn('Unable to load player headshot:', error);
     });
-    return () => { active = false; };
-  }, [props.id, size]);
+  }, [props.id]);
 
-  return <img className={s.image} src={image} alt={props.name || 'Player'} onError={(event) => {
-    if (image === placeholder) return;
+  return <img className={s.image} src={image} alt={props.name} onError={(e) => {
+    if (retryCount >= 3) return;
     reportImageFail({
-      errorEvent: event,
+      errorEvent: e,
       type: 'playerHeadshot',
       src: image,
-    });
-    setImage(placeholder);
-  }} />;
-};
+    })
+    setRetryCount(retryCount + 1);
+    setImage('/img/empty.png');
+  }}></img>
+}
 
 export default PlayerHeadshot;

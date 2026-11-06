@@ -447,8 +447,6 @@ public class GroupsService : ServiceBase, IService
     
     public async Task<WallEntry> CreateWallPost(long groupId, long userId, string body)
     {
-        if (TextModeration.ContainsBlockedText(body))
-            throw new RobloxException(400, 0, "Your post contains text that is not allowed.");
         if (await IsFloodCheckedForWallPost(groupId, userId))
             throw new CooldownException();
         
@@ -595,8 +593,6 @@ public class GroupsService : ServiceBase, IService
     
     public async Task<StatusEntry> SetGroupStatus(long groupId, long userId, string status)
     {
-        if (TextModeration.ContainsBlockedText(status))
-            throw new RobloxException(400, 0, "Your status contains text that is not allowed.");
         // floodcheck
         var latestPost = await GetShoutsByUserAndGroup(groupId, userId);
         if (latestPost >= 1)

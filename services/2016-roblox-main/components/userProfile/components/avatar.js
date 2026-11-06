@@ -14,7 +14,7 @@ const useAvatarStyles = createUseStyles({
     display: 'block',
   },
   assetContainerCard: {
-    background: '#347b4c',
+    background: '#3b7599',
     height: '100%',
     borderRadius: 0,
   },

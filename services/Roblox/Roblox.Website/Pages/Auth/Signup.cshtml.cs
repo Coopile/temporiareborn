@@ -17,7 +17,6 @@ namespace Roblox.Website.Pages.Auth;
 
 public enum SignupMethod
 {
-    Public = 0,
     Application = 1,
     InviteUrl
 }
@@ -69,9 +68,9 @@ public class Signup : RobloxPageModel
     {
         FeatureCheck();
         
-        if (userSession != null && string.IsNullOrEmpty(applicationId) && string.IsNullOrEmpty(inviteId))
+        if (string.IsNullOrEmpty(applicationId) && string.IsNullOrEmpty(inviteId))
         {
-            return new RedirectResult("/home");
+            return new RedirectResult("/");
         }
 
         if (userSession != null && applicationId is {Length: <= 128 and > 1})
@@ -99,6 +98,13 @@ public class Signup : RobloxPageModel
     {
         // Error messages are intentionally vague. Let's keep it that way.
         
+        if (string.IsNullOrEmpty(applicationId) && string.IsNullOrEmpty(inviteId))
+        {
+            Writer.Info(LogGroup.SignUp, "Sign up failed, empty applicationId and inviteId");
+            errorMessage = InvalidIdMessage;
+            return new PageResult();
+        }
+
         await SetupInvite();
 
         FeatureFlags.FeatureCheck(FeatureFlag.SignupEnabled);
@@ -117,7 +123,7 @@ public class Signup : RobloxPageModel
         }
 
         var redlockKey = "";
-        SignupMethod method = SignupMethod.Public;
+        SignupMethod method;
         if (applicationId != null)
         {
             Writer.Info(LogGroup.SignUp, "Sign up has application id");
@@ -173,9 +179,8 @@ public class Signup : RobloxPageModel
         }
         else
         {
-            // Public Temporia registration: rate-limited per IP below and serialized with a Redis lock.
-            method = SignupMethod.Public;
-            redlockKey = "SignUpPublic:v1:" + ip;
+            errorMessage = InvalidIdMessage;
+            return new PageResult();
         }
 
         await using var redLock = await Roblox.Services.Cache.redLock.CreateLockAsync(redlockKey, TimeSpan.FromMinutes(5));
@@ -189,7 +194,7 @@ public class Signup : RobloxPageModel
         var usernameValid = await services.users.IsUsernameValid(username);
         if (!usernameValid)
         {
-            errorMessage = "Invalid username. Use 3-20 characters, start and end with a letter or number, and use only letters, numbers, spaces, periods, or underscores. Some words are not allowed.";
+            errorMessage = "Invalid Username. It must start and end with an alpha-numeric character, be between 3 and 21 characters, and contain at most one special character (space, period, or underscore). There are also some words that cannot be used in usernames.";
             return Page();
         }
 

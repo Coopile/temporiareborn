@@ -98,28 +98,13 @@ public class FrontendProxyMiddleware
 
     private async Task<HttpResponseMessage> ProxyRequestAsync(string url)
     {
-        var frontendAddress = Environment.GetEnvironmentVariable("FRONTEND_URL")
-    ?? "http://localhost:3000";
-
-if (!Uri.TryCreate(frontendAddress, UriKind.Absolute, out var frontendBase)
-    || (frontendBase.Scheme != Uri.UriSchemeHttp
-        && frontendBase.Scheme != Uri.UriSchemeHttps)
-    || !string.IsNullOrEmpty(frontendBase.UserInfo))
-{
-    throw new InvalidOperationException("FRONTEND_URL must be a valid HTTP(S) URL.");
-}
-
-var safeUrl = new Uri(frontendBase, url);
-
-if (safeUrl.Host != frontendBase.Host
-    || safeUrl.Port != frontendBase.Port
-    || safeUrl.Scheme != frontendBase.Scheme)
-{
-    throw new ArgumentException("Unsafe frontend URL: " + safeUrl);
-}
-
-var fullUrl = safeUrl.ToString();
-Console.WriteLine("[PROXY] {0}", fullUrl);
+        var fullUrl = "http://localhost:3000" + url;
+        Console.WriteLine("[PROXY] {0}", fullUrl);
+        var safeUrl = new Uri(fullUrl);
+        if (safeUrl.Port != 3000)
+            throw new ArgumentException("Unsafe Url: " + fullUrl);
+        if (safeUrl.Host != "localhost")
+            throw new ArgumentException("Unsafe Url: " + fullUrl);
         
         var result = await _httpClient.GetAsync(safeUrl);
         return result;

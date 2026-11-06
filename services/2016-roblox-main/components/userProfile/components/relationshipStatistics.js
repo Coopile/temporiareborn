@@ -16,7 +16,7 @@ const useStyles = createUseStyles({
     textAlign: 'center',
     fontSize: '20px',
     '&> a': {
-      color: '#36a65e',
+      color: '#00A2FF',
       '&:hover': {
         textDecoration: 'underline!important',
       }

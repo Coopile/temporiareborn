@@ -1,0 +1,13 @@
+FROM mcr.microsoft.com/dotnet/sdk:6.0 AS build
+WORKDIR /src
+COPY services/Roblox/ ./services/Roblox/
+RUN dotnet restore services/Roblox/Roblox.Website/Roblox.Website.csproj
+RUN dotnet publish services/Roblox/Roblox.Website/Roblox.Website.csproj -c Release --no-restore -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:6.0
+WORKDIR /app
+ENV ASPNETCORE_URLS=http://0.0.0.0:10000
+COPY --from=build /app/publish ./
+RUN mkdir -p /app/data/storage /app/data/assets /app/data/public /app/data/thumbnails /app/data/group-icons /app/data/xml-templates /app/data/json /app/data/admin /app/data/economy-chat /app/data/rcc-lua /app/data/rcc-service-disabled
+EXPOSE 10000
+ENTRYPOINT ["sh", "-c", "dotnet Roblox.Website.dll --urls http://0.0.0.0:${PORT:-10000}"]

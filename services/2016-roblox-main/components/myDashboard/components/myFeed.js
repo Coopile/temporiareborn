@@ -36,11 +36,11 @@ span.xsmall {
   font-size: 12px;
 }
 a {
-  color: #36a65e;
+  color: #00a2ff;
   text-decoration: none;
 }
 a:visited {
-  color: #36a65e;
+  color: #00a2ff;
 }
 li.list-item {
   padding-bottom: 20px;

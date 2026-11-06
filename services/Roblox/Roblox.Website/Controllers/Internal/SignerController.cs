@@ -14,35 +14,16 @@ namespace Roblox.Website.Controllers.Internal
         {
             try
             {
-                // Render should provide this as a Secret File or environment variable.
-                // Never bake signing keys into the Docker image.
-                var privateKeyBase64 = Environment.GetEnvironmentVariable("PRIVATE_KEY_BLOB");
-                if (string.IsNullOrWhiteSpace(privateKeyBase64))
-                {
-                    var keyPath = Environment.GetEnvironmentVariable("PRIVATE_KEY_BLOB_PATH");
-                    if (string.IsNullOrWhiteSpace(keyPath))
-                        keyPath = Path.Combine(AppContext.BaseDirectory, "PrivateKeyBlob.txt");
-
-                    if (!System.IO.File.Exists(keyPath))
-                    {
-                        throw new FileNotFoundException(
-                            "Signing key is missing. Configure the PRIVATE_KEY_BLOB environment variable " +
-                            "or mount a Render Secret File and set PRIVATE_KEY_BLOB_PATH to its path.");
-                    }
-
-                    privateKeyBase64 = System.IO.File.ReadAllText(keyPath);
-                }
-
-                byte[] privateKeyBlob = Convert.FromBase64String(privateKeyBase64.Trim());
-
+                byte[] privateKeyBlob = Convert.FromBase64String(System.IO.File.ReadAllText("PrivateKeyBlob.txt"));
+                
                 _shaCsp = SHA1.Create();
                 _rsaCsp = new RSACryptoServiceProvider();
+                
                 _rsaCsp.ImportCspBlob(privateKeyBlob);
             }
             catch (Exception ex)
             {
-                // Do not include key contents or other secret material in startup logs.
-                throw new Exception("Error setting up SignatureController: " + ex.Message, ex);
+                throw new Exception("Error setting up SignatureController: " + ex.Message);
             }
         }
 

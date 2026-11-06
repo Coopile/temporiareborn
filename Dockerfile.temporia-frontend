@@ -1,0 +1,17 @@
+FROM node:20-bookworm-slim AS build
+WORKDIR /app
+COPY services/2016-roblox-main/package*.json ./
+RUN npm ci
+COPY services/2016-roblox-main/ ./
+ARG TEMPORIA_BACKEND_URL=http://localhost:5000
+ENV TEMPORIA_BACKEND_URL=${TEMPORIA_BACKEND_URL}
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
+
+FROM node:20-bookworm-slim AS runtime
+WORKDIR /app
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY --from=build /app ./
+EXPOSE 3000
+CMD ["npm", "run", "start"]

@@ -147,7 +147,7 @@ const CommentEntry = props => {
 
 const useCommentStyles = createUseStyles({
   loadMore: {
-    color: '#267a43',
+    color: '#0055b3',
     cursor: 'pointer',
   },
 })

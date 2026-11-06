@@ -260,49 +260,6 @@ public class ApplicationGuardMiddleware
         await ctx.Response.WriteAsync("Object moved to <a href=\""+dest+"\">here</a>.");
     }
     
-    // These endpoints are intentionally public. Without these narrow exceptions,
-    // the application guard redirects API requests to /auth/home when a visitor has
-    // no session. Axios then treats the 302 as a successful login response, while
-    // public profile requests receive HTML instead of JSON.
-    private static bool IsPublicApiRequest(HttpContext ctx)
-    {
-        var path = ctx.Request.Path.Value ?? string.Empty;
-        var method = ctx.Request.Method;
-
-        if (HttpMethods.IsPost(method) &&
-            (             path.Equals("/apisite/users/v1/usernames/users", StringComparison.OrdinalIgnoreCase) ||
-             path.Equals("/apisite/users/v1/users", StringComparison.OrdinalIgnoreCase)))
-        {
-            return true;
-        }
-
-        // Login and signup must be reachable before a session exists. If the
-        // application guard redirects these API calls to /auth/home, browser
-        // requests can receive HTML with a 200 response and appear successful.
-        if (HttpMethods.IsPost(method) &&
-            (path.Equals("/apisite/auth/v2/login", StringComparison.OrdinalIgnoreCase) ||
-             path.Equals("/apisite/auth/v2/signup", StringComparison.OrdinalIgnoreCase)))
-        {
-            return true;
-        }
-
-        // Public profile pages are served by the frontend proxy later in the pipeline.
-        // Let those specific pages reach it even when anonymous access is otherwise disabled.
-        if (HttpMethods.IsGet(method) &&
-            System.Text.RegularExpressions.Regex.IsMatch(path, @"^/users/\d+/profile$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
-        {
-            return true;
-        }
-
-        if (HttpMethods.IsGet(method) &&
-            (             System.Text.RegularExpressions.Regex.IsMatch(path, @"^/apisite/users/v1/users/\d+(?:/(?:username-history|status))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
-        {
-            return true;
-        }
-
-        return false;
-    }
-
     public async Task InvokeAsync(HttpContext ctx)
     {
         var appGuardTimer = new MiddlewareTimer(ctx, "AppGuard");
@@ -412,7 +369,7 @@ public class ApplicationGuardMiddleware
         var isAuthorized = IsAuthorized(ctx);
         authTimer.Stop();
 
-        if (isAuthorized || allowedUrls.Contains(normalizedPath) || IsPublicApiRequest(ctx))
+        if (isAuthorized || allowedUrls.Contains(normalizedPath))
             {
                 appGuardTimer.Stop();
                 await _next(ctx);

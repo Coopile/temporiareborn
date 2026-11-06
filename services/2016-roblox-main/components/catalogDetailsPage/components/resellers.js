@@ -89,7 +89,7 @@ const usePaginationStyles = createUseStyles({
     paddingRight: '5px',
   },
   linkClickable: {
-    color: '#267a43',
+    color: '#0055b3',
     cursor: 'pointer',
   },
 });

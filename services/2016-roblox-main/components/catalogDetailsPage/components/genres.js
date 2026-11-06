@@ -8,7 +8,7 @@ const useStyles = createUseStyles({
   },
   genre: {
     fontSize: '12px',
-    color: '#267a43',
+    color: '#0055B3',
   },
 });
 

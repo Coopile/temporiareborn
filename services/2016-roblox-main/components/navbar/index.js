@@ -2,8 +2,8 @@ import React, { useRef } from "react";
 import { createUseStyles } from "react-jss";
 import { getTheme, themeType } from "../../services/theme";
 import AuthenticationStore from "../../stores/authentication";
-import NavigationStore from "../../stores/navigation";
 import LoginModalStore from "../../stores/loginModal";
+import NavigationStore from "../../stores/navigation";
 import NavSideBar from "../navSidebar";
 import LoggedInArea from "./components/loggedinArea";
 import LoginArea from "./components/loginArea";
@@ -13,7 +13,7 @@ import Search from "./components/search";
 
 const useNavBarStyles = createUseStyles({
   navbar: {
-    backgroundColor: p => p.theme === themeType.obc2016 ? '#393939' : '#278447',
+    backgroundColor: p => p.theme === themeType.obc2016 ? '#393939' : '#0074BD',
     paddingTop: '6px',
     paddingBottom: '3px',
   },
@@ -43,20 +43,22 @@ const Navbar = () => {
     theme: getTheme(),
   });
   const authStore = AuthenticationStore.useContainer();
-  const navigationStore = NavigationStore.useContainer();
   const mainNavBarRef = useRef(null);
 
   return <div className={s.wrapper + ' navbar-wrapper-main'}>
     <nav className={`navbar fixed-top navbar-expand-lg ${s.navbar}`} ref={mainNavBarRef}>
-      <div className={`${s.navContainer} container-fluid temporia-nav-layout`}>
-        <div className='temporia-nav-left'>
-          {authStore.isAuthenticated && <button type='button' className='temporia-mobile-menu' aria-label={navigationStore.isSidebarOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={navigationStore.isSidebarOpen ? 'true' : 'false'} onClick={() => navigationStore.setIsSidebarOpen(!navigationStore.isSidebarOpen)}><span aria-hidden='true'>☰</span></button>}
-          <Logo></Logo>
-          <NavigationLinks></NavigationLinks>
-          <Search></Search>
-        </div>
-        <div className='temporia-nav-right'>
-          {authStore.isPending ? null : authStore.isAuthenticated ? <LoggedInArea></LoggedInArea> : <LoginArea></LoginArea>}
+      <div className={`${s.navContainer} container`}>
+        <div className={`${s.row} row`}>
+          <div className='col-12 col-lg-8'>
+            <div className={`${s.row} row`}>
+              <Logo></Logo>
+              <NavigationLinks></NavigationLinks>
+              <Search></Search>
+            </div>
+          </div>
+          <div className='col-12 col-lg-4'>
+            {authStore.isPending ? null : authStore.isAuthenticated ? <LoggedInArea></LoggedInArea> : <LoginArea></LoginArea>}
+          </div>
         </div>
       </div>
     </nav>

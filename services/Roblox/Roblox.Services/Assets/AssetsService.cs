@@ -1682,8 +1682,6 @@ WHERE asset_type = :asset_type AND asset.id < :id AND NOT asset.is_18_plus ORDER
         if (!IsCommentValid(comment))
             throw new ArgumentException("Comment is too short. It must be at least 3 alpha-numeric characters");
         if (comment.Length > 200) throw new ArgumentException("Comment is too long");
-        if (TextModeration.ContainsBlockedText(comment))
-            throw new ArgumentException("Your comment contains text that is not allowed.");
 
         var details = (await MultiGetAssetDeveloperDetails(new[] {assetId})).First();
         if (!details.enableComments)

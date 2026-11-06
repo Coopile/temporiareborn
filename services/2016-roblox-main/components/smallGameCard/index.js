@@ -39,7 +39,7 @@ const useStyles = createUseStyles({
     color: '#c3c3c3',
     fontSize: '13px',
     '&>a': {
-      color: '#36a65e',
+      color: '#00a2ff',
       '&:hover': {
         textDecoration: 'underline!important',
       },

@@ -32,7 +32,7 @@ const useStyles = createUseStyles({
     width: '60px',
   },
   feedbackWrapper: {
-    border: '2px solid #7fa88b',
+    border: '2px solid #839ec3',
     background: '#e6eefa',
     padding: '8px',
     marginBottom: '10px',

@@ -28,7 +28,7 @@ const useStyles = createUseStyles({
     paddingTop: '5px',
   },
   count: {
-    background: '#27914d',
+    background: '#01a2fd',
     color: 'white',
     borderRadius: '10px',
     padding: '2px 7px',

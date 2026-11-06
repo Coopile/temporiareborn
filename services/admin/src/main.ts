@@ -1,7 +1,6 @@
 import 'bootstrap/dist/css/bootstrap.css';
 import './global.css';
 import './bs5.css';
-import './temporia-admin.css';
 
 import App from './App.svelte';
 import rank from './stores/rank';

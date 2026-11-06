@@ -40,7 +40,7 @@ const useOutfitEntryStyles = createUseStyles({
     margin: 0,
     cursor: 'pointer',
     lineHeight: 'normal',
-    color: '#267a43',
+    color: '#0055b3',
   },
 });
 

@@ -120,7 +120,7 @@ const wardrobeItems = [
 const useWardrobeStyles = createUseStyles({
   categoryEntry: {
     cursor: 'pointer',
-    color: '#267a43',
+    color: '#0055b3',
     textAlign: 'center',
     marginBottom: 0,
   },
@@ -137,7 +137,7 @@ const useWardrobeStyles = createUseStyles({
   },
   pageEnabled: {
     cursor: 'pointer',
-    color: '#267a43',
+    color: '#0055b3',
   },
   pageDisabled: {
     color: 'inherit',

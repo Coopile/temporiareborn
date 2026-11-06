@@ -426,8 +426,6 @@ public class ForumsService : ServiceBase
     public async Task<long> CreateThread(long contextUserId,  string ipHash, long subCategoryId, string subject, string body)
     {
         FeatureFlags.FeatureCheck(FeatureFlag.ForumsEnabled, FeatureFlag.ForumPostingEnabled);
-        if (TextModeration.ContainsBlockedText(subject) || TextModeration.ContainsBlockedText(body))
-            throw new RobloxException(400, 0, "Your post contains text that is not allowed.");
         if (!IsBodyValid(body))
             throw new RobloxException(400, 0, "Invalid body");
         
@@ -458,8 +456,6 @@ public class ForumsService : ServiceBase
     public async Task ReplyToPost(long postId, long contextUserId, string ipHash, string body)
     {
         FeatureFlags.FeatureCheck(FeatureFlag.ForumsEnabled, FeatureFlag.ForumPostingEnabled);
-        if (TextModeration.ContainsBlockedText(body))
-            throw new RobloxException(400, 0, "Your reply contains text that is not allowed.");
         if (!IsBodyValid(body))
             throw new RobloxException(400, 0, "Invalid body");
         

@@ -22,29 +22,21 @@ const UrlUtilities = (() => {
 
   return {
     isSafe: (rawUrl) => {
-      if (typeof rawUrl !== 'string' || rawUrl.length > 4096) return false;
-      try {
-        const target = new URL(rawUrl);
-        if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) return false;
-        const parsedWithDomainAndTld = getDomainFromUrl(target.toString()).toLowerCase();
-        return parsedWithDomainAndTld === baseWithDomainAndTld;
-      } catch (_) {
-        return false;
-      }
+      const parsedWithDomainAndTld = getDomainFromUrl(rawUrl).toLowerCase();
+      return parsedWithDomainAndTld === baseWithDomainAndTld;
     },
   }
 })();
 
 const actualHandler = async (req, res) => {
-  const fullUrl = typeof req.query.url === 'string' ? req.query.url : '';
+  const fullUrl = req.query.url;
   // Right now we just validate the URL. 
   // A safer approach might be to just send the parts of the URL (query params, path, api site) to this handler, then construct the correct URL here.
   const isUrlSafe = UrlUtilities.isSafe(fullUrl);// typeof fullUrl === 'string' && fullUrl.toLowerCase().startsWith(getBaseUrl())
 
   if (getConfig().publicRuntimeConfig.backend.proxyEnabled !== true || !isUrlSafe) {
-    return res.status(403).json({
+    return res.status(500).json({
       success: false,
-      message: 'The requested backend URL is not allowed or proxying is disabled.',
     });
   }
   try {
@@ -59,7 +51,7 @@ const actualHandler = async (req, res) => {
 
     // TODO: whitelisted headers might be safer...
     for (const key in req.headers) {
-      if (['host', 'connection', 'accept-encoding', 'content-length', 'transfer-encoding'].includes(key.toLowerCase())) {
+      if (key === 'host' || key === 'connection' || key === 'accept-encoding' || key === 'host') {
         continue;
       }
       requestHeaders[key] = req.headers[key];
@@ -91,9 +83,8 @@ const actualHandler = async (req, res) => {
     res.end();
   } catch (e) {
     console.error(e);
-    res.status(502).json({
-      success: false,
-      message: 'The backend could not be reached through the frontend proxy.'
+    res.status(500).json({
+      success: false
     })
     res.end();
   }

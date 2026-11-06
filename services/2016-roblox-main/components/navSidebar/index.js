@@ -10,11 +10,6 @@ const useNavSideBarStyles = createUseStyles({
     top: 0,
     left: 0,
     zIndex: 999,
-    animation: '$sidebarEnter 180ms ease-out both',
-    '@keyframes sidebarEnter': {
-      from: { opacity: 0, transform: 'translateX(-14px)' },
-      to: { opacity: 1, transform: 'translateX(0)' },
-    },
   },
   card: {
     width: '175px',
@@ -22,9 +17,6 @@ const useNavSideBarStyles = createUseStyles({
     height: '100vh',
     paddingLeft: '10px',
     paddingRight: '10px',
-    overflowY: 'auto',
-    boxSizing: 'border-box',
-    boxShadow: '5px 0 24px rgba(0,0,0,.13)',
   },
   username: {
     fontSize: '18px',
@@ -40,7 +32,7 @@ const useNavSideBarStyles = createUseStyles({
   },
   upgradeNowButton: {
     marginTop: '10px',
-    background: '#27914d',
+    background: '#01a2fd',
     fontSize: '15px',
     fontWeight: 500,
     width: '100%',
@@ -59,37 +51,28 @@ const NavSideBar = props => {
   const authStore = AuthenticationStore.useContainer();
   const navStore = NavigationStore.useContainer();
   const mainNavBarRef = props.mainNavBarRef;
-  // Never read window during render: Next.js also renders this component on
-  // the server, where window does not exist.
-  const [dimensions, setDimensions] = useState({ height: 0, width: 0 });
+  const [dimensions, setDimensions] = useState({
+    height: window.innerHeight,
+    width: window.innerWidth
+  })
   const s = useNavSideBarStyles();
-
   useEffect(() => {
-    const updateDimensions = () => {
+    window.addEventListener('resize', () => {
       setDimensions({
         height: window.innerHeight,
-        width: window.innerWidth,
+        width: window.innerWidth
       });
-    };
-
-    updateDimensions();
-    window.addEventListener('resize', updateDimensions);
-    return () => window.removeEventListener('resize', updateDimensions);
+    });
   }, []);
+  const paddingTop = mainNavBarRef.current && mainNavBarRef.current.clientHeight + 'px' || 0;
 
-  const paddingTop = mainNavBarRef?.current?.clientHeight
-    ? mainNavBarRef.current.clientHeight + 'px'
-    : 0;
-
-  if (navStore.isSidebarOpen === false && dimensions.width > 0 && dimensions.width <= 1300) {
+  if (navStore.isSidebarOpen === false && dimensions.width <= 1300) {
     return null;
   }
 
   const isStaff = authStore.isStaff;
 
-  return <>
-    {dimensions.width > 0 && dimensions.width <= 1300 && <button type='button' aria-label='Close navigation' onClick={() => navStore.setIsSidebarOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 998, border: 0, padding: 0, background: 'rgba(10,20,12,.38)', cursor: 'pointer' }} />}
-    <div className={s.container}>
+  return <div className={s.container}>
     <div className={s.card} style={{ paddingTop: paddingTop }}>
       <p className={s.username}>{authStore.username}</p>
       <div className={s.divider} />
@@ -104,12 +87,11 @@ const NavSideBar = props => {
       <LinkEntry name='Forums' url='/Forum/Default.aspx' icon='icon-nav-forum' />
       <LinkEntry name='Blog' url='/info/blog' icon='icon-nav-blog' />
       {isStaff ? (
-        <LinkEntry name='Admin Panel' url='/admin' icon='icon-nav-friends' />
+        <LinkEntry name='Admin Panel' url='/admin' icon='icon-nav-friends' count={69} />
       ) : null}
       <a href='/BuildersClub/Upgrade.ashx'><p className={s.upgradeNowButton}>Upgrade Now</p></a>
     </div>
-    </div>
-  </>
+  </div>
 }
 
 export default NavSideBar;

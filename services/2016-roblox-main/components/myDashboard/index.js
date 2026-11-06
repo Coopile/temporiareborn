@@ -105,21 +105,7 @@ const MyDashboard = props => {
     })
   }, []);
 
-  if (auth.isPending) {
-    return <div className={'container ' + s.container + ' py-5 text-center'}>
-      <h2>Loading your Temporia home...</h2>
-      <p className="text-muted">Checking your session.</p>
-    </div>;
-  }
-
-  if (!auth.isAuthenticated || !auth.userId) {
-    return <div className={'container ' + s.container + ' py-5 text-center'}>
-      <h2>We couldn't verify your session.</h2>
-      <p className="text-muted">Your account may not be signed in on this browser yet.</p>
-      <a className="btn btn-success" href="/login">Return to Login</a>
-    </div>;
-  }
-
+  if (!auth.userId) return null;
   return <div className={'container ' + s.container}>
     <div className='row'>
       <div className='d-none d-lg-flex col-2'><AdSkyscraper context='dashboard-left' /></div>
