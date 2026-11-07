@@ -147,6 +147,7 @@ public class Signup : RobloxPageModel
         var proof = ReadDiscordProof();
         discordVerified = proof != null;
         discordUsername = proof?.Username;
+        if (!discordEnabled) signupDisabled = true;
 
         var discordErrorCode = HttpContext.Request.Query["discordError"].ToString();
         if (!string.IsNullOrWhiteSpace(discordErrorCode))
