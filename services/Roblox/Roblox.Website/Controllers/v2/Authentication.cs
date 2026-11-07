@@ -18,43 +18,21 @@ namespace Roblox.Website.Controllers;
 public class AuthenticationControllerV2 : ControllerBase
 {
     [HttpGet("metadata")]
-    public dynamic GetMetadata()
-    {
-        return new
-        {
-            cookieLawNoticeTimeout = 20 * 1000,
-        };
-    }
+    public dynamic GetMetadata() => new { cookieLawNoticeTimeout = 20 * 1000 };
 
     [HttpGet("passwords/current-status")]
-    public dynamic GetPasswordStatus()
-    {
-        return new
-        {
-            valid = true,
-        };
-    }
+    public dynamic GetPasswordStatus() => new { valid = true };
 
     [HttpPost("user/passwords/change")]
     public async Task ChangePassword([Required, FromBody] ChangePasswordRequest request)
     {
         FeatureFlags.FeatureCheck(FeatureFlag.ChangePasswordEnabled);
         var passwordOk = services.users.IsPasswordValid(request.newPassword);
-        if (!passwordOk)
-        {
-            throw new BadRequestException(0, "Invalid password");
-        }
-        // Pass cooldown check
-        if (!await services.cooldown.TryCooldownCheck("change password " + safeUserSession.userId,
-                TimeSpan.FromMinutes(1)))
+        if (!passwordOk) throw new BadRequestException(0, "Invalid password");
+        if (!await services.cooldown.TryCooldownCheck("change password " + safeUserSession.userId, TimeSpan.FromMinutes(1)))
             throw new RobloxException(429, 0, "TooManyRequests");
-        // Verify password
         var correctPass = await services.users.VerifyPassword(safeUserSession.userId, request.currentPassword);
-        if (!correctPass)
-        {
-            throw new BadRequestException(8, "Password does not match");
-        }
-        // We can update the user's password now
+        if (!correctPass) throw new BadRequestException(8, "Password does not match");
         await services.users.UpdatePassword(safeUserSession.userId, request.newPassword);
     }
 
@@ -70,15 +48,15 @@ public class AuthenticationControllerV2 : ControllerBase
     private async Task CreateSessionAndSetCookie(long userId)
     {
         var sess = await services.users.CreateSession(userId);
-        var sessionCookie = Roblox.Website.Middleware.SessionMiddleware.CreateJwt(new Middleware.JwtEntry()
+        var sessionCookie = Roblox.Website.Middleware.SessionMiddleware.CreateJwt(new Middleware.JwtEntry
         {
             sessionId = sess,
             createdAt = DateTimeOffset.Now.ToUnixTimeSeconds(),
         });
-        HttpContext.Response.Cookies.Append(Middleware.SessionMiddleware.CookieName, sessionCookie, new CookieOptions()
+        HttpContext.Response.Cookies.Append(Middleware.SessionMiddleware.CookieName, sessionCookie, new CookieOptions
         {
             Secure = true,
-            Expires = DateTimeOffset.Now.Add(TimeSpan.FromDays(364)),
+            Expires = DateTimeOffset.Now.AddDays(364),
             IsEssential = true,
             HttpOnly = true,
             Path = "/",
@@ -89,28 +67,23 @@ public class AuthenticationControllerV2 : ControllerBase
     [HttpPost("login")]
     public async Task Login([Required, FromBody] LoginRequest request)
     {
-        throw new RobloxException(503, 0, "Service temporarily unavailable");
         FeatureFlags.FeatureCheck(FeatureFlag.LoginEnabled);
         if (request.ctype != "username")
-        {
             throw new BadRequestException(0, "Login type is not supported.");
-        }
 
         long userId;
         try
         {
             userId = await services.users.GetUserIdFromUsername(request.cvalue);
         }
-        catch (RecordNotFoundException e)
+        catch (RecordNotFoundException)
         {
             throw new ForbiddenException(1, "Incorrect username or password. Please try again");
         }
 
         var passwordOk = await services.users.VerifyPassword(userId, request.password);
         if (!passwordOk)
-        {
             throw new ForbiddenException(1, "Incorrect username or password. Please try again");
-        }
 
         await CreateSessionAndSetCookie(userId);
     }
@@ -118,40 +91,27 @@ public class AuthenticationControllerV2 : ControllerBase
     [HttpPost("signup")]
     public async Task<SignupResponse> Signup([Required] SignUpRequest request)
     {
-        throw new RobloxException(503, 0, "Service temporarily unavailable");
         FeatureFlags.FeatureCheck(FeatureFlag.SignupEnabled);
         var usernameValid = await services.users.IsUsernameValid(request.username);
-        if (!usernameValid)
-            throw new BadRequestException(5, "Invalid Username");
+        if (!usernameValid) throw new BadRequestException(5, "Invalid Username");
 
         var nameAvailable = await services.users.IsNameAvailableForSignup(request.username);
-        if (!nameAvailable)
-            throw new ForbiddenException(6, "Username is already taken");
+        if (!nameAvailable) throw new ForbiddenException(6, "Username is already taken");
 
         var passwordValid = services.users.IsPasswordValid(request.password);
-        if (!passwordValid)
-            throw new ForbiddenException(9, "Password is too simple");
-        
-        // Initial cooldown check - to prevent people spamming attempts
-        await services.cooldown.CooldownCheck($"signup:step1:" + GetIP(), TimeSpan.FromSeconds(5));
-        // Now make the account
-        var createdUser =
-            await services.users.CreateUser(request.username, request.password, Enum.Parse<Gender>(request.gender));
+        if (!passwordValid) throw new ForbiddenException(9, "Password is too simple");
 
+        await services.cooldown.CooldownCheck("signup:step1:" + GetIP(), TimeSpan.FromSeconds(5));
+        var createdUser = await services.users.CreateUser(request.username, request.password, Enum.Parse<Gender>(request.gender));
         await CreateSessionAndSetCookie(createdUser.userId);
-        
-        return new SignupResponse()
-        {
-            userId = createdUser.userId,
-        };
+
+        return new SignupResponse { userId = createdUser.userId };
     }
 
     [HttpPost("logoutfromallsessionsandreauthenticate")]
     public async Task LogoutFromAllSessionsAndReAuthenticate()
     {
-        // We don't actually re authenticate (for security).
         await services.users.ExpireAllSessions(safeUserSession.userId);
-        // remove current session immediately
         using var sessCache = Roblox.Services.ServiceProvider.GetOrCreate<UserSessionsCache>();
         sessCache.Remove(safeUserSession.sessionId);
     }
