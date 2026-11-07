@@ -353,8 +353,9 @@ public class Signup : RobloxPageModel
             createdUser =
                 await services.users.CreateUser(username!, password!, Gender.Unknown);
         }
-        catch (Exception)
+        catch (Exception e)
         {
+            Writer.Info(LogGroup.SignUp, "Account creation failed: {0}", e.ToString());
             await services.cooldown.ResetCooldown(signupFinalKey);
             throw;
         }
