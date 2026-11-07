@@ -14,8 +14,29 @@ namespace Roblox.Website.Controllers.Internal
         {
             try
             {
-                byte[] privateKeyBlob = Convert.FromBase64String(System.IO.File.ReadAllText("PrivateKeyBlob.txt"));
-                
+                // Render Docker services expose uploaded secret files at /etc/secrets.
+                // Keep PRIVATE_KEY_BLOB_PATH configurable for other deployment environments.
+                var privateKeyPath = Environment.GetEnvironmentVariable("PRIVATE_KEY_BLOB_PATH");
+                if (string.IsNullOrWhiteSpace(privateKeyPath))
+                {
+                    var renderSecretPath = Path.Combine("/etc/secrets", "PrivateKeyBlob.txt");
+                    privateKeyPath = System.IO.File.Exists(renderSecretPath)
+                        ? renderSecretPath
+                        : Path.Combine(AppContext.BaseDirectory, "PrivateKeyBlob.txt");
+                }
+
+                if (!System.IO.File.Exists(privateKeyPath) && System.IO.File.Exists("PrivateKeyBlob.txt"))
+                    privateKeyPath = "PrivateKeyBlob.txt";
+
+                if (!System.IO.File.Exists(privateKeyPath))
+                {
+                    throw new FileNotFoundException(
+                        "Private signing key not found. Add a Render Secret File named PrivateKeyBlob.txt, or set PRIVATE_KEY_BLOB_PATH to its mounted path.",
+                        privateKeyPath);
+                }
+
+                byte[] privateKeyBlob = Convert.FromBase64String(System.IO.File.ReadAllText(privateKeyPath).Trim());
+
                 _shaCsp = SHA1.Create();
                 _rsaCsp = new RSACryptoServiceProvider();
                 
