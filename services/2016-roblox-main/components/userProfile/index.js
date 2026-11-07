@@ -40,7 +40,13 @@ const UserProfile = props => {
   if (!props.userId) {
     return <NotFoundPage />;
   }
-  if (auth.isPending || !store.userId || store.isLoading) {
+  if (
+    auth.isPending ||
+    !store.userId ||
+    String(store.userId) !== String(props.userId) ||
+    store.isLoading ||
+    (!store.userInfo && !store.lastError)
+  ) {
     return <div className="container"><div className="alert alert-info mt-3" role="status">Loading profile...</div></div>;
   }
   if (store.lastError || !store.userInfo) {
