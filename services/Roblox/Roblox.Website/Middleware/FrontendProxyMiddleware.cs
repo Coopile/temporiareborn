@@ -96,18 +96,40 @@ public class FrontendProxyMiddleware
         AllowAutoRedirect = false,
     });
 
+    // Render hosts the Next.js frontend separately from this .NET backend.
+    // Keep localhost as the development default and route production traffic via FRONTEND_URL.
+    private static readonly Uri _frontendBaseUri = CreateFrontendBaseUri();
+
+    private static Uri CreateFrontendBaseUri()
+    {
+        var configuredUrl = Environment.GetEnvironmentVariable("FRONTEND_URL");
+        if (string.IsNullOrWhiteSpace(configuredUrl))
+            return new Uri("http://localhost:3000/");
+
+        var normalizedUrl = configuredUrl.Trim().TrimEnd('/') + "/";
+        if (!Uri.TryCreate(normalizedUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
+            string.IsNullOrWhiteSpace(uri.Host) ||
+            !string.IsNullOrEmpty(uri.UserInfo) ||
+            !string.IsNullOrEmpty(uri.Query) ||
+            !string.IsNullOrEmpty(uri.Fragment))
+        {
+            throw new InvalidOperationException("FRONTEND_URL must be an absolute http:// or https:// URL without credentials, query, or fragment.");
+        }
+
+        return new Uri(uri.GetLeftPart(UriPartial.Authority) + "/", UriKind.Absolute);
+    }
+
     private async Task<HttpResponseMessage> ProxyRequestAsync(string url)
     {
-        var fullUrl = "http://localhost:3000" + url;
-        Console.WriteLine("[PROXY] {0}", fullUrl);
-        var safeUrl = new Uri(fullUrl);
-        if (safeUrl.Port != 3000)
-            throw new ArgumentException("Unsafe Url: " + fullUrl);
-        if (safeUrl.Host != "localhost")
-            throw new ArgumentException("Unsafe Url: " + fullUrl);
-        
-        var result = await _httpClient.GetAsync(safeUrl);
-        return result;
+        // Use a relative path so an incoming URL cannot replace the configured frontend host.
+        var relativePath = (url ?? string.Empty).TrimStart('/');
+        var target = new Uri(_frontendBaseUri, relativePath);
+        if (target.Scheme != _frontendBaseUri.Scheme || target.Authority != _frontendBaseUri.Authority)
+            throw new ArgumentException("Unsafe frontend proxy target: " + target);
+
+        Console.WriteLine("[PROXY] {0}", target);
+        return await _httpClient.GetAsync(target);
     }
 
     public async Task HandleProxyResult(string url, string? contentType, int statusCode, string? locationHeader, HttpContext ctx)

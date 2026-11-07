@@ -90,13 +90,13 @@ const LoginModal = props => {
           }}>Log In</button>
         </div>
         <div className='col-6'>
-          <button className={`btn ${s.btnSecondary} ${s.btn}`}>Sign up</button>
+          <button className={`btn ${s.btnSecondary} ${s.btn}`} onClick={() => { window.location.href = '/auth/signup'; }}>Sign up</button>
         </div>
       </div>
       <div className='row mt-2'>
         <div className='col-12'>
           <p>
-            <a className={s.forgotPass} href='/Login/ResetPasswordRequest.aspx'>Forgot Password?</a>
+            <a className={s.forgotPass} href='/auth/password-reset'>Forgot Password?</a>
           </p>
         </div>
       </div>

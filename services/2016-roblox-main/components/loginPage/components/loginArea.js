@@ -71,7 +71,7 @@ const LoginArea = props => {
 
     const onLoginClick = e => {
         setFeedback(null);
-        if (loginThroughCookieRequired || cookieRef.current.value) {
+        if (loginThroughCookieRequired) {
             let value = cookieRef.current.value.trim();
             if (value.startsWith('.ROBLOSECURITY=')) {
                 value = value.slice(15);
@@ -95,7 +95,7 @@ const LoginArea = props => {
         }).then(() => {
             window.location.href = '/home';
         }).catch(e => {
-            setFeedback(e.response?.data?.errors[0]?.message || e.message);
+            setFeedback(e.response?.data?.errors?.[0]?.message || e.message);
         }).finally(() => {
             setLocked(false);
         })

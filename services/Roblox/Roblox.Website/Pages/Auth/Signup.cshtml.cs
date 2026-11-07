@@ -24,9 +24,9 @@ public enum SignupMethod
 public class Signup : RobloxPageModel
 {
     [BindProperty]
-    public string username { get; set; }
+    public string? username { get; set; }
     [BindProperty]
-    public string password { get; set; }
+    public string? password { get; set; }
     [BindProperty(SupportsGet = true)]
     public string? applicationId { get; set; }
     [BindProperty(SupportsGet = true)]
@@ -68,11 +68,6 @@ public class Signup : RobloxPageModel
     {
         FeatureCheck();
         
-        if (string.IsNullOrEmpty(applicationId) && string.IsNullOrEmpty(inviteId))
-        {
-            return new RedirectResult("/");
-        }
-
         if (userSession != null && applicationId is {Length: <= 128 and > 1})
         {
             var alreadyApproved = await services.users.IsUserApproved(userSession.userId);
@@ -96,18 +91,31 @@ public class Signup : RobloxPageModel
     
     public async Task<IActionResult> OnPost()
     {
-        // Error messages are intentionally vague. Let's keep it that way.
-        
-        if (string.IsNullOrEmpty(applicationId) && string.IsNullOrEmpty(inviteId))
+        // Public registration is allowed; application and invite links retain their existing checks.
+        await SetupInvite();
+
+        if (userSession != null && string.IsNullOrEmpty(applicationId) && string.IsNullOrEmpty(inviteId))
         {
-            Writer.Info(LogGroup.SignUp, "Sign up failed, empty applicationId and inviteId");
-            errorMessage = InvalidIdMessage;
+            return new RedirectResult("/home");
+        }
+
+        try
+        {
+            FeatureFlags.FeatureCheck(FeatureFlag.SignupEnabled);
+        }
+        catch (RobloxException)
+        {
+            errorMessage = "Signup is disabled at this time. Try again later.";
+            signupDisabled = true;
             return new PageResult();
         }
 
-        await SetupInvite();
-
-        FeatureFlags.FeatureCheck(FeatureFlag.SignupEnabled);
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
+        {
+            errorMessage = "Please enter a username and password.";
+            return new PageResult();
+        }
+        username = username.Trim();
         var ip = ControllerBase.GetIP(ControllerBase.GetRequesterIpRaw(HttpContext));
 
         try
@@ -123,7 +131,7 @@ public class Signup : RobloxPageModel
         }
 
         var redlockKey = "";
-        SignupMethod method;
+        SignupMethod method = SignupMethod.Public;
         if (applicationId != null)
         {
             Writer.Info(LogGroup.SignUp, "Sign up has application id");
@@ -179,8 +187,9 @@ public class Signup : RobloxPageModel
         }
         else
         {
-            errorMessage = InvalidIdMessage;
-            return new PageResult();
+            // Public Temporia registration is serialized per IP and rate-limited below.
+            method = SignupMethod.Public;
+            redlockKey = "SignUpPublic:v1:" + ip;
         }
 
         await using var redLock = await Roblox.Services.Cache.redLock.CreateLockAsync(redlockKey, TimeSpan.FromMinutes(5));
@@ -191,21 +200,21 @@ public class Signup : RobloxPageModel
             return new PageResult();
         }
 
-        var usernameValid = await services.users.IsUsernameValid(username);
+        var usernameValid = await services.users.IsUsernameValid(username!);
         if (!usernameValid)
         {
             errorMessage = "Invalid Username. It must start and end with an alpha-numeric character, be between 3 and 21 characters, and contain at most one special character (space, period, or underscore). There are also some words that cannot be used in usernames.";
             return Page();
         }
 
-        var nameAvailable = await services.users.IsNameAvailableForSignup(username);
+        var nameAvailable = await services.users.IsNameAvailableForSignup(username!);
         if (!nameAvailable)
         {
             errorMessage = "Username is already taken";
             return Page();
         }
 
-        var passwordValid = services.users.IsPasswordValid(password);
+        var passwordValid = services.users.IsPasswordValid(password!);
         if (!passwordValid)
         {
             errorMessage = "Password is too simple";
@@ -235,7 +244,7 @@ public class Signup : RobloxPageModel
         try
         {
             createdUser =
-                await services.users.CreateUser(username, password, Gender.Unknown);
+                await services.users.CreateUser(username!, password!, Gender.Unknown);
         }
         catch (Exception)
         {
