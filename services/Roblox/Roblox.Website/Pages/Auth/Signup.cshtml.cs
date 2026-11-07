@@ -69,6 +69,13 @@ public class Signup : RobloxPageModel
     {
         FeatureCheck();
         
+        // Signed-in users visiting the public signup URL should return to the site root.
+        // Use an absolute-root redirect so the browser cannot resolve it under /auth/.
+        if (userSession != null && string.IsNullOrEmpty(applicationId) && string.IsNullOrEmpty(inviteId))
+        {
+            return new RedirectResult("/");
+        }
+
         if (userSession != null && applicationId is {Length: <= 128 and > 1})
         {
             var alreadyApproved = await services.users.IsUserApproved(userSession.userId);
