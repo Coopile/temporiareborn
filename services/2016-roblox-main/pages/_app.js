@@ -1,7 +1,7 @@
 import '../styles/globals.css';
-import '../styles/temporia-theme.css';
 import '../styles/helpers/textHelpers.css';
 import 'bootstrap/dist/css/bootstrap.min.css';
+import '../styles/temporia-theme.css';
 // Roblox CSS
 import '../styles/roblox/icons.css';
 import Navbar from '../components/navbar';
