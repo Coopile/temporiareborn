@@ -115,7 +115,16 @@ public class AuthenticationControllerV2 : ControllerBase
             throw new ForbiddenException(1, "No account exists with that username.");
         }
 
-        var passwordOk = await services.users.VerifyPassword(userId, request.password);
+        bool passwordOk;
+        try
+        {
+            passwordOk = await services.users.VerifyPassword(userId, request.password);
+        }
+        catch (RecordNotFoundException)
+        {
+            throw new ForbiddenException(1, "This account does not have a usable password. Use Forgot password to reset it.");
+        }
+
         if (!passwordOk)
         {
             throw new ForbiddenException(1, "An account exists with that username, but the password is incorrect.");
