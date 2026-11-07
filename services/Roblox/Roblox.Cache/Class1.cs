@@ -1,4 +1,4 @@
-﻿using StackExchange.Redis;
+using StackExchange.Redis;
 
 namespace Roblox.Cache;
 
@@ -15,7 +15,7 @@ public class DistributedCache
         }
         set => _redis = value;
     }
-    
+
     private static Mutex mutex = new Mutex();
     private static Dictionary<string, Tuple<string, DateTime>> cache { get; } = new();
 
@@ -26,7 +26,46 @@ public class DistributedCache
 
     public static void Configure(string connectUrl)
     {
-        redis = ConnectionMultiplexer.Connect(connectUrl);
+        if (string.IsNullOrWhiteSpace(connectUrl))
+            throw new ArgumentException("The Redis setting is empty. Set the Redis environment variable to the Render Key Value internal URL.", nameof(connectUrl));
+
+        ConfigurationOptions options;
+        if (Uri.TryCreate(connectUrl, UriKind.Absolute, out var redisUri) &&
+            (redisUri.Scheme.Equals("redis", StringComparison.OrdinalIgnoreCase) ||
+             redisUri.Scheme.Equals("rediss", StringComparison.OrdinalIgnoreCase)))
+        {
+            options = new ConfigurationOptions
+            {
+                AbortOnConnectFail = false,
+                Ssl = redisUri.Scheme.Equals("rediss", StringComparison.OrdinalIgnoreCase),
+                ConnectRetry = 5,
+                ConnectTimeout = 10000
+            };
+            options.EndPoints.Add(redisUri.Host, redisUri.IsDefaultPort ? 6379 : redisUri.Port);
+
+            if (!string.IsNullOrEmpty(redisUri.UserInfo))
+            {
+                var credentials = redisUri.UserInfo.Split(':', 2);
+                if (credentials.Length == 2)
+                {
+                    options.User = Uri.UnescapeDataString(credentials[0]);
+                    options.Password = Uri.UnescapeDataString(credentials[1]);
+                }
+                else
+                {
+                    options.Password = Uri.UnescapeDataString(credentials[0]);
+                }
+            }
+        }
+        else
+        {
+            options = ConfigurationOptions.Parse(connectUrl);
+            options.AbortOnConnectFail = false;
+            options.ConnectRetry = 5;
+            options.ConnectTimeout = 10000;
+        }
+
+        redis = ConnectionMultiplexer.Connect(options);
         Task.Run(async () =>
         {
             while (true)
@@ -55,31 +94,29 @@ public class DistributedCache
     {
         if (cache.Count > 10000)
         {
-            Console.WriteLine("[info] Roblox.Cache.DistributedCache.cache is too large, key will not be added: {0}",key);
+            Console.WriteLine("[info] Roblox.Cache.DistributedCache.cache is too large, key will not be added: {0}", key);
             return;
         }
-        cache[key] = new (value, lifetime);
+        cache[key] = new(value, lifetime);
     }
-    
+
     public async Task StringSetAsync(string key, string value)
     {
         await redis.GetDatabase(0).StringSetAsync(key, value);
-        
         mutex.WaitOne();
         // TODO: lower ttl if we ever use multiple servers
         AddToCache(key, value, DateTime.UtcNow.Add(TimeSpan.FromHours(1)));
         mutex.ReleaseMutex();
     }
-    
+
     public async Task StringSetAsync(string key, string value, TimeSpan ttl)
     {
         await redis.GetDatabase(0).StringSetAsync(key, value, ttl);
-        
         mutex.WaitOne();
         AddToCache(key, value, DateTime.UtcNow.Add(ttl));
         mutex.ReleaseMutex();
     }
-    
+
     public async Task StringSetAsync(string key, long value)
     {
         await StringSetAsync(key, value.ToString());
@@ -104,10 +141,9 @@ public class DistributedCache
         }
 
         mutex.ReleaseMutex();
-        
         return null;
     }
-    
+
     public async Task<string?> StringGetAsync(string key)
     {
         mutex.WaitOne();
@@ -121,7 +157,7 @@ public class DistributedCache
             }
         }
         mutex.ReleaseMutex();
-        
+
         var value = await redis.GetDatabase(0).StringGetAsync(key);
         if (value.HasValue)
         {
@@ -146,7 +182,7 @@ public class DistributedCache
     {
         return redis.GetDatabase(0).StringGet(key);
     }
-    
+
     public void StringSet(string key, string value)
     {
         redis.GetDatabase(0).StringSet(key, value);
