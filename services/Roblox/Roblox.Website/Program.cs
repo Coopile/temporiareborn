@@ -21,9 +21,25 @@ IConfiguration configuration = new ConfigurationBuilder()
 
 var builder = WebApplication.CreateBuilder(args);
 
-// DB
+// DB and distributed cache
 Roblox.Services.Database.Configure(configuration.GetSection("Postgres").Value);
-Roblox.Services.Cache.Configure(configuration.GetSection("Redis").Value);
+
+// Render commonly exposes Key Value connection details as REDIS_URL.
+// Keep the existing Redis setting compatible with prior deployments as a fallback.
+var redisConnectionString = configuration["REDIS_URL"];
+if (string.IsNullOrWhiteSpace(redisConnectionString) ||
+    redisConnectionString.Equals("SET_IN_RENDER_ENVIRONMENT", StringComparison.OrdinalIgnoreCase))
+{
+    redisConnectionString = configuration.GetSection("Redis").Value;
+}
+
+if (string.IsNullOrWhiteSpace(redisConnectionString) ||
+    redisConnectionString.Equals("SET_IN_RENDER_ENVIRONMENT", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("Redis is not configured. Set REDIS_URL to the Render Key Value connection URL, or set the Redis configuration value.");
+}
+
+Roblox.Services.Cache.Configure(redisConnectionString);
 // Config
 Roblox.Configuration.CdnBaseUrl = configuration.GetSection("CdnBaseUrl").Value;
 Roblox.Configuration.AssetDirectory = configuration.GetSection("Directories:Asset").Value;
