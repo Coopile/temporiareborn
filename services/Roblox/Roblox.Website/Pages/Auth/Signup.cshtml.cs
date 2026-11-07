@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.DataProtection;
+using System.Text.Json;
+using Roblox.Libraries.Captcha;
 using Roblox.AbuseDetection.Report;
 using Roblox.Dto.Users;
 using Roblox.Exceptions;
@@ -24,6 +27,61 @@ public enum SignupMethod
 
 public class Signup : RobloxPageModel
 {
+    private const string DiscordProofCookie = "temporia_discord_verified";
+    private readonly IDataProtector _discordProtector;
+    private readonly IConfiguration _configuration;
+
+    public Signup(IDataProtectionProvider dataProtectionProvider, IConfiguration configuration)
+    {
+        _discordProtector = dataProtectionProvider.CreateProtector("Temporia.Discord.Signup.v1");
+        _configuration = configuration;
+    }
+
+    public bool discordEnabled =>
+        !string.IsNullOrWhiteSpace(_configuration["Discord:ClientId"]) &&
+        !string.IsNullOrWhiteSpace(_configuration["Discord:ClientSecret"]);
+    public string discordInviteUrl => _configuration["Discord:InviteUrl"] ?? "";
+    public bool discordVerified { get; set; }
+    public string? discordUsername { get; set; }
+    public string siteKey => Roblox.Configuration.HCaptchaPublicKey;
+
+    [FromForm(Name = "h-captcha-response")]
+    public string? hCaptchaResponse { get; set; }
+
+    public sealed class DiscordSignupProof
+    {
+        public string Id { get; set; } = "";
+        public string Username { get; set; } = "";
+        public long ExpiresAt { get; set; }
+    }
+
+    private DiscordSignupProof? ReadDiscordProof()
+    {
+        if (!HttpContext.Request.Cookies.TryGetValue(DiscordProofCookie, out var protectedProof) ||
+            string.IsNullOrWhiteSpace(protectedProof))
+        {
+            return null;
+        }
+
+        try
+        {
+            var json = _discordProtector.Unprotect(protectedProof);
+            var proof = JsonSerializer.Deserialize<DiscordSignupProof>(json);
+            if (proof == null || string.IsNullOrWhiteSpace(proof.Id) ||
+                string.IsNullOrWhiteSpace(proof.Username) ||
+                proof.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+            {
+                return null;
+            }
+
+            return proof;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     [BindProperty]
     public string? username { get; set; }
     [BindProperty]
@@ -86,6 +144,25 @@ public class Signup : RobloxPageModel
 
         await SetupInvite();
 
+        var proof = ReadDiscordProof();
+        discordVerified = proof != null;
+        discordUsername = proof?.Username;
+
+        var discordErrorCode = HttpContext.Request.Query["discordError"].ToString();
+        if (!string.IsNullOrWhiteSpace(discordErrorCode))
+        {
+            errorMessage = discordErrorCode switch
+            {
+                "not_configured" => "Discord verification is not configured. Please contact the site administrator.",
+                "denied" => "Discord verification was cancelled.",
+                "state" => "Discord verification expired. Please try again.",
+                "email" => "Your Discord account must have a verified email address.",
+                "not_member" => "Join the Temporia Discord server before continuing.",
+                "guild_config" => "Discord server verification is not configured correctly.",
+                _ => "Discord verification failed. Please try again."
+            };
+        }
+
         return new PageResult();
     }
 
@@ -135,6 +212,27 @@ public class Signup : RobloxPageModel
         {
             Writer.Info(LogGroup.SignUp, "Sign up failed, cooldown step 1");
             errorMessage = "Too many attempts. Try again in about 5 seconds.";
+            return new PageResult();
+        }
+
+        var proof = ReadDiscordProof();
+        discordVerified = proof != null;
+        discordUsername = proof?.Username;
+        if (!discordEnabled)
+        {
+            errorMessage = "Discord verification is not configured on this server. Please contact the site administrator.";
+            return new PageResult();
+        }
+        if (proof == null)
+        {
+            errorMessage = "Verify your Discord account before creating a Temporia account.";
+            return new PageResult();
+        }
+
+        if (string.IsNullOrWhiteSpace(hCaptchaResponse) ||
+            !await HCaptcha.IsValid(rawIpAddress, hCaptchaResponse))
+        {
+            errorMessage = "Complete the hCaptcha challenge correctly.";
             return new PageResult();
         }
 
@@ -211,7 +309,7 @@ public class Signup : RobloxPageModel
         var usernameValid = await services.users.IsUsernameValid(username!);
         if (!usernameValid)
         {
-            errorMessage = "Invalid Username. It must start and end with an alpha-numeric character, be between 3 and 21 characters, and contain at most one special character (space, period, or underscore). There are also some words that cannot be used in usernames.";
+            errorMessage = "Username must be 3-20 characters and may contain only letters, numbers, underscores, and at most one internal space. Hyphens, slashes, periods, and other symbols are not allowed.";
             return Page();
         }
 
@@ -273,6 +371,14 @@ public class Signup : RobloxPageModel
             Roblox.Metrics.UserMetrics.ReportUserSignUpFromInvite();
         }
 
+        HttpContext.Response.Cookies.Delete(DiscordProofCookie, new CookieOptions
+        {
+            Secure = true,
+            HttpOnly = true,
+            Path = "/",
+            SameSite = SameSiteMode.Lax
+        });
+
         var sess = await services.users.CreateSession(createdUser.userId);
         var sessionCookie = Roblox.Website.Middleware.SessionMiddleware.CreateJwt(new Middleware.JwtEntry()
         {
@@ -282,6 +388,7 @@ public class Signup : RobloxPageModel
         HttpContext.Response.Cookies.Append(Middleware.SessionMiddleware.CookieName, sessionCookie, new CookieOptions()
         {
             Secure = true,
+            HttpOnly = true,
             Expires = DateTimeOffset.Now.Add(TimeSpan.FromDays(364)),
             IsEssential = true,
             Path = "/",

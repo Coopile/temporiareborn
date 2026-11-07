@@ -89,27 +89,42 @@ public class AuthenticationControllerV2 : ControllerBase
     [HttpPost("login")]
     public async Task Login([Required, FromBody] LoginRequest request)
     {
-        throw new RobloxException(503, 0, "Service temporarily unavailable");
         FeatureFlags.FeatureCheck(FeatureFlag.LoginEnabled);
         if (request.ctype != "username")
         {
             throw new BadRequestException(0, "Login type is not supported.");
         }
 
+        if (string.IsNullOrWhiteSpace(request.cvalue))
+        {
+            throw new BadRequestException(0, "Enter your username.");
+        }
+
+        if (string.IsNullOrEmpty(request.password))
+        {
+            throw new BadRequestException(0, "Enter your password.");
+        }
+
         long userId;
         try
         {
-            userId = await services.users.GetUserIdFromUsername(request.cvalue);
+            userId = await services.users.GetUserIdFromUsername(request.cvalue.Trim());
         }
-        catch (RecordNotFoundException e)
+        catch (RecordNotFoundException)
         {
-            throw new ForbiddenException(1, "Incorrect username or password. Please try again");
+            throw new ForbiddenException(1, "No account exists with that username.");
         }
 
         var passwordOk = await services.users.VerifyPassword(userId, request.password);
         if (!passwordOk)
         {
-            throw new ForbiddenException(1, "Incorrect username or password. Please try again");
+            throw new ForbiddenException(1, "An account exists with that username, but the password is incorrect.");
+        }
+
+        var userInfo = await services.users.GetUserById(userId);
+        if (userInfo.accountStatus == AccountStatus.MustValidateEmail)
+        {
+            throw new ForbiddenException(2, "Verify your email address before signing in.");
         }
 
         await CreateSessionAndSetCookie(userId);

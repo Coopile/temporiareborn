@@ -33,6 +33,10 @@
         .tem-signup-images img { width:100%; height:155px; object-fit:cover; border:4px solid white; border-radius:3px; box-shadow:0 1px 4px #0003; }
         .tem-signup-foot { margin-top:17px; color:#777; font-size:12px; text-align:center; }
         .tem-signup a { color:#287b45; }
+        .tem-signup-verify { margin:0 0 18px; padding:12px; border:1px solid #cbd9cd; border-radius:3px; background:#f4f8f4; font-size:13px; }
+        .tem-signup-verify a { display:inline-block; margin-top:6px; padding:8px 12px; border-radius:3px; background:#5865f2; color:#fff; font-weight:700; text-decoration:none; }
+        .tem-signup-verify a:hover { background:#4752c4; color:#fff; }
+        .tem-signup-verify strong { color:#287b45; }
         @@media(max-width:767px) {
             .tem-signup { margin:15px auto 35px; padding:0 12px; }
             .tem-signup-card { grid-template-columns:1fr; }
@@ -62,6 +66,21 @@
             @if (Model.errorMessage != null) {
                 <div class="tem-signup-error" role="alert">@Model.errorMessage</div>
             }
+            <div class="tem-signup-verify">
+                @if (Model.discordVerified) {
+                    <strong>Discord verified</strong>
+                    <div>Verified as @Model.discordUsername. You can finish creating your account.</div>
+                } else if (Model.discordEnabled) {
+                    <div><strong>Verify your Discord account to continue.</strong></div>
+                    <a href="/auth/discord/verify">Verify with Discord</a>
+                    @if (!string.IsNullOrWhiteSpace(Model.discordInviteUrl)) {
+                        <div class="mt-2"><a href="@Model.discordInviteUrl" target="_blank" rel="noopener noreferrer">Join the Temporia Discord</a></div>
+                    }
+                } else {
+                    <strong>Discord verification is currently unavailable.</strong>
+                    <div>The administrator must configure the Discord OAuth connection before signup is enabled.</div>
+                }
+            </div>
             <form method="post" autocomplete="on">
                 @Html.AntiForgeryToken()
                 @if (!string.IsNullOrEmpty(Model.applicationId)) {
@@ -72,12 +91,13 @@
                 }
                 <div class="tem-signup-field">
                     <label for="signup-username">Username</label>
-                    <input id="signup-username" disabled="@Model.signupDisabled" type="text" name="username" placeholder="Choose a username" minlength="3" maxlength="21" autocomplete="username" required />
+                    <input id="signup-username" disabled="@Model.signupDisabled" type="text" name="username" placeholder="Choose a username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+( [A-Za-z0-9_]+)?" title="Use 3-20 letters, numbers, underscores, and at most one internal space." autocomplete="username" required />
                 </div>
                 <div class="tem-signup-field">
                     <label for="signup-password">Password</label>
                     <input id="signup-password" disabled="@Model.signupDisabled" type="password" name="password" placeholder="Create a password" autocomplete="new-password" required />
                 </div>
+                <div class="h-captcha mt-3 mb-3" data-sitekey="@Model.siteKey" data-theme="light"></div>
                 <button disabled="@Model.signupDisabled" class="tem-signup-button" type="submit" id="signup-submit">Sign Up</button>
                 <p class="tem-signup-copy" style="font-size:11px;margin:14px 0 0;">By signing up, you agree to our <a href="/auth/tos">Terms of Use</a> and <a href="/auth/privacy">Privacy Policy</a>.</p>
             </form>
@@ -93,3 +113,4 @@
     </div>
     <div class="tem-signup-foot">Already have an account? <a href="/auth/login">Log In</a></div>
 </div>
+<script src="https://js.hcaptcha.com/1/api.js" async defer></script>

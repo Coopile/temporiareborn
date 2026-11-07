@@ -273,15 +273,15 @@ public class UsersService : ServiceBase, IService
     }
 
     private static readonly string[] UsernameCannotStartOrEndWith = {
-        // roblox rule
+        // Keep underscores internal so names cannot imitate names with leading/trailing punctuation.
         "_",
-        // whitespace makes it too easy to impersonate people (e.g. " builderman" and "builderman" would look the same)
+        // Prevent leading/trailing spaces; the expression allows at most one internal space.
         " ",
-        // roblox rule
-        ".",
     };
 
-    private static readonly Regex UsernameValidationRegex = new Regex("([a-zA-Z0-9_. ]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    // Allowed: letters, numbers, and underscores, with at most one single internal space.
+    // Hyphens, slashes, periods, symbols, tabs, and repeated spaces are rejected.
+    private static readonly Regex UsernameValidationRegex = new Regex("^[a-zA-Z0-9_]+(?: [a-zA-Z0-9_]+)?$", RegexOptions.CultureInvariant);
 
     /// <summary>
     /// Check if the username is valid
