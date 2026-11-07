@@ -13,7 +13,7 @@ import Search from "./components/search";
 
 const useNavBarStyles = createUseStyles({
   navbar: {
-    backgroundColor: p => p.theme === themeType.obc2016 ? '#393939' : '#0074BD',
+    backgroundColor: p => p.theme === themeType.obc2016 ? '#393939' : '#2e7d32',
     paddingTop: '6px',
     paddingBottom: '3px',
   },
@@ -31,7 +31,7 @@ const useNavBarStyles = createUseStyles({
   wrapper: {
     marginBottom: '40px',
     maxWidth: '100vw',
-    overflow: 'auto',
+    overflow: 'visible',
     '@media(max-width: 991px)': {
       marginBottom: '98px',
     }
@@ -45,25 +45,27 @@ const Navbar = () => {
   const authStore = AuthenticationStore.useContainer();
   const mainNavBarRef = useRef(null);
 
-  return <div className={s.wrapper + ' navbar-wrapper-main'}>
-    <nav className={`navbar fixed-top navbar-expand-lg ${s.navbar}`} ref={mainNavBarRef}>
-      <div className={`${s.navContainer} container`}>
-        <div className={`${s.row} row`}>
-          <div className='col-12 col-lg-8'>
-            <div className={`${s.row} row`}>
-              <Logo></Logo>
-              <NavigationLinks></NavigationLinks>
-              <Search></Search>
+  return <>
+    <div className={s.wrapper + ' navbar-wrapper-main'}>
+      <nav className={`navbar fixed-top navbar-expand-lg ${s.navbar}`} ref={mainNavBarRef}>
+        <div className={`${s.navContainer} container`}>
+          <div className={`${s.row} row`}>
+            <div className='col-12 col-lg-8'>
+              <div className={`${s.row} row`}>
+                <Logo></Logo>
+                <NavigationLinks></NavigationLinks>
+                <Search></Search>
+              </div>
+            </div>
+            <div className='col-12 col-lg-4'>
+              {authStore.isPending ? null : authStore.isAuthenticated ? <LoggedInArea></LoggedInArea> : <LoginArea></LoginArea>}
             </div>
           </div>
-          <div className='col-12 col-lg-4'>
-            {authStore.isPending ? null : authStore.isAuthenticated ? <LoggedInArea></LoggedInArea> : <LoginArea></LoginArea>}
-          </div>
         </div>
-      </div>
-    </nav>
+      </nav>
+    </div>
     {authStore.isAuthenticated && <NavSideBar mainNavBarRef={mainNavBarRef}></NavSideBar>}
-  </div>
+  </>
 }
 
 export default Navbar;
