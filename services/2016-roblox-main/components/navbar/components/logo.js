@@ -22,6 +22,14 @@ const useLogoStyles = createUseStyles({
     fontWeight: 900,
   },
   imgMobileWrapper: { marginLeft: "0" },
+  brandLink: {
+    display: "inline-flex",
+    alignItems: "center",
+    color: "inherit",
+    textDecoration: "none",
+    "&:hover": { color: "inherit", textDecoration: "none" },
+    "&:focus-visible": { outline: "2px solid #fff", outlineOffset: "3px", borderRadius: "2px" },
+  },
   col: {
     maxWidth: "180px",
     display: "flex",
@@ -48,8 +56,10 @@ const Logo = () => {
   const navStore = NavigationStore.useContainer();
   return <div className={s.col + " col-2 col-lg-2"}>
     <button type="button" className={s.openSideNavMobile + " icon-menu"} aria-label="Toggle navigation" aria-expanded={!!navStore.isSidebarOpen} onClick={() => navStore.setIsSidebarOpen(!navStore.isSidebarOpen)} />
-    <div className={s.imgDesktop}>TEMPORIA</div>
-    <div className={s.imgMobileWrapper}><div className={s.imgMobile}>T</div></div>
+    <a className={s.brandLink} href="/" aria-label="Temporia home">
+      <span className={s.imgDesktop}>TEMPORIA</span>
+      <span className={s.imgMobileWrapper}><span className={s.imgMobile}>T</span></span>
+    </a>
   </div>;
 };
 
