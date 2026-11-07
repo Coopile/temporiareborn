@@ -42,7 +42,7 @@ const useLogoStyles = createUseStyles({
     flex: "0 0 auto",
   },
   openSideNavMobile: {
-    display: "inline-flex",
+    display: "none",
     alignItems: "center",
     justifyContent: "center",
     height: "34px",
@@ -56,6 +56,9 @@ const useLogoStyles = createUseStyles({
     padding: 0,
     "&:hover": { background: "rgba(255,255,255,.15)" },
     "&:focus-visible": { outline: "2px solid #fff", outlineOffset: "2px" },
+  },
+  "@media(max-width: 1300px)": {
+    openSideNavMobile: { display: "inline-flex" },
   },
   "@media(max-width: 991px)": {
     imgDesktop: { display: "none" },
