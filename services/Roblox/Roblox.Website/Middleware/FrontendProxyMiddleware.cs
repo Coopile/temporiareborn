@@ -98,13 +98,12 @@ public class FrontendProxyMiddleware
 
     private async Task<HttpResponseMessage> ProxyRequestAsync(string url)
     {
-        var fullUrl = "http://localhost:3000" + url;
+        var frontendBaseUrl = (Environment.GetEnvironmentVariable("TEMPORIA_FRONTEND_URL") ?? "http://localhost:3000").TrimEnd('/');
+        var fullUrl = frontendBaseUrl + url;
         Console.WriteLine("[PROXY] {0}", fullUrl);
-        var safeUrl = new Uri(fullUrl);
-        if (safeUrl.Port != 3000)
-            throw new ArgumentException("Unsafe Url: " + fullUrl);
-        if (safeUrl.Host != "localhost")
-            throw new ArgumentException("Unsafe Url: " + fullUrl);
+        if (!Uri.TryCreate(fullUrl, UriKind.Absolute, out var safeUrl) ||
+            (safeUrl.Scheme != Uri.UriSchemeHttp && safeUrl.Scheme != Uri.UriSchemeHttps))
+            throw new ArgumentException("Invalid TEMPORIA_FRONTEND_URL or proxy URL: " + fullUrl);
         
         var result = await _httpClient.GetAsync(safeUrl);
         return result;
