@@ -15,7 +15,7 @@ import NavigationStore from '../stores/navigation';
 import { getTheme, themeType } from '../services/theme';
 import MainWrapper from '../components/mainWrapper';
 import GlobalAlert from '../components/globalAlert';
-import ThumbnailStore from "thumbnailStore";
+import ThumbnailStore from '../stores/thumbnailStore';
 import getFlag from '../lib/getFlag';
 import Chat from "../components/chat";
 
