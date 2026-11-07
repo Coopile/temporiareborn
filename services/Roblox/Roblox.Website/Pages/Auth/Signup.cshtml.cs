@@ -17,6 +17,7 @@ namespace Roblox.Website.Pages.Auth;
 
 public enum SignupMethod
 {
+    Public = 0,
     Application = 1,
     InviteUrl
 }
