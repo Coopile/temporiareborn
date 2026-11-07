@@ -20,6 +20,8 @@ WORKDIR /app
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV ASPNETCORE_URLS=http://0.0.0.0:10000
 ENV DOTNET_RUNNING_IN_CONTAINER=true
+# The website targets net6.0; allow the installed .NET 10 runtime to host it.
+ENV DOTNET_ROLL_FORWARD=Major
 
 COPY --from=build /app/publish/ ./
 
