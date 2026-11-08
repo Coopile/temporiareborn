@@ -1,11 +1,11 @@
-using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Roblox.Website.Pages.Auth;
 
 public class Discord : RobloxPageModel
 {
-    public void OnGet()
+    public IActionResult OnGet()
     {
-        
+        return Redirect("/auth/discord/verify");
     }
 }

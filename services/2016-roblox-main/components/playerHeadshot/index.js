@@ -4,6 +4,8 @@ import { getBaseUrl } from "../../lib/request";
 import { reportImageFail } from "../../services/metrics";
 import { multiGetUserHeadshots } from "../../services/thumbnails";
 
+const EMPTY_HEADSHOT = "/img/empty.png";
+
 const useStyles = createUseStyles({
   image: {
     maxWidth: '400px',
@@ -22,30 +24,36 @@ const useStyles = createUseStyles({
 const PlayerHeadshot = (props) => {
   const s = useStyles();
   const size = props.size || 420;
-  const [image, setImage] = useState(null);
+  const [image, setImage] = useState(EMPTY_HEADSHOT);
   const [retryCount, setRetryCount] = useState(0);
   useEffect(() => {
+    let active = true;
     setRetryCount(0);
+    setImage(EMPTY_HEADSHOT);
     multiGetUserHeadshots({
       userIds: [props.id],
       size: size + 'x' + size,
-    }).then(image => {
-      let u = image.find(v => v.targetId == props.id);
-      if (u && u.imageUrl) {
-        setImage(u.imageUrl);
-      }
+    }).then(results => {
+      if (!active) return;
+      const entry = results.find(v => v.targetId == props.id);
+      setImage(entry && entry.imageUrl ? entry.imageUrl : EMPTY_HEADSHOT);
+    }).catch(() => {
+      if (active) setImage(EMPTY_HEADSHOT);
     });
-  }, [props.id]);
+    return () => {
+      active = false;
+    };
+  }, [props.id, size]);
 
   return <img className={s.image} src={image} alt={props.name} onError={(e) => {
-    if (retryCount >= 3) return;
+    if (image === EMPTY_HEADSHOT || retryCount >= 3) return;
     reportImageFail({
       errorEvent: e,
       type: 'playerHeadshot',
       src: image,
     })
     setRetryCount(retryCount + 1);
-    setImage('/img/empty.png');
+    setImage(EMPTY_HEADSHOT);
   }}></img>
 }
 

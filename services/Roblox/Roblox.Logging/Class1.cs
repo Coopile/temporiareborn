@@ -81,7 +81,7 @@ public class Writer
         {LogGroup.DistributedLock, 100},
         {LogGroup.PlaceConversion, 100},
         {LogGroup.PerformanceDebugging, 5},
-        {LogGroup.ApplicationSocial, 5},
+        {LogGroup.ApplicationSocial, 10},
         {LogGroup.UserSessions, 1},
         {LogGroup.RealTimeChat, 10},
         {LogGroup.FixAssetImageMetadata, 100},

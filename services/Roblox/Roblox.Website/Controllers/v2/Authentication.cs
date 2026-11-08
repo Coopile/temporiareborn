@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Roblox.Exceptions;
 using Roblox.Models.Sessions;
@@ -17,6 +19,96 @@ namespace Roblox.Website.Controllers;
 [Route("/apisite/auth/v2")]
 public class AuthenticationControllerV2 : ControllerBase
 {
+    private readonly IDataProtector _signupHandoffProtector;
+
+    public AuthenticationControllerV2(IDataProtectionProvider dataProtectionProvider)
+    {
+        _signupHandoffProtector = dataProtectionProvider.CreateProtector("Temporia.Signup.Handoff.v1");
+    }
+
+    public sealed class SignupHandoffRedeemRequest
+    {
+        [Required]
+        public string token { get; set; } = "";
+    }
+
+    private sealed class SignupHandoffTicket
+    {
+        public SignupHandoffTicket() { }
+        public string SessionId { get; set; } = "";
+        public long UserId { get; set; }
+        public long ExpiresAt { get; set; }
+    }
+
+    [HttpPost("signup/handoff/redeem")]
+    public async Task<IActionResult> RedeemSignupHandoff([Required, FromBody] SignupHandoffRedeemRequest request)
+    {
+        SignupHandoffTicket? ticket;
+        try
+        {
+            ticket = JsonSerializer.Deserialize<SignupHandoffTicket>(_signupHandoffProtector.Unprotect(request.token));
+        }
+        catch
+        {
+            throw new ForbiddenException(1, "Signup sign-in link is invalid or expired. Please sign in again.");
+        }
+
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if (ticket == null || string.IsNullOrWhiteSpace(ticket.SessionId) ||
+            ticket.UserId <= 0 || ticket.ExpiresAt <= now || ticket.ExpiresAt > now + 180)
+        {
+            throw new ForbiddenException(1, "Signup sign-in link is invalid or expired. Please sign in again.");
+        }
+
+        // Serialize redemption and invalidate the original session so the handoff
+        // token cannot be replayed after a successful exchange.
+        await using var handoffLock = await Roblox.Services.Cache.redLock.CreateLockAsync(
+            "SignupHandoff:v1:" + ticket.SessionId, TimeSpan.FromSeconds(30));
+        if (!handoffLock.IsAcquired)
+        {
+            throw new ForbiddenException(1, "Signup sign-in is already being completed. Please try signing in.");
+        }
+
+        try
+        {
+            var originalSession = await services.users.GetSessionById(ticket.SessionId);
+            if (originalSession.userId != ticket.UserId)
+                throw new ForbiddenException(1, "Signup sign-in link is invalid or expired. Please sign in again.");
+        }
+        catch (RecordNotFoundException)
+        {
+            throw new ForbiddenException(1, "Signup sign-in link has already been used. Please sign in.");
+        }
+
+        var userInfo = await services.users.GetUserById(ticket.UserId);
+        if (userInfo.accountStatus != AccountStatus.Ok)
+            throw new ForbiddenException(1, "This account cannot sign in right now.");
+
+        var newSessionId = await services.users.CreateSession(ticket.UserId);
+        await services.users.DeleteSession(ticket.SessionId);
+        using (var sessionCache = Roblox.Services.ServiceProvider.GetOrCreate<UserSessionsCache>())
+        {
+            sessionCache.Remove(ticket.SessionId);
+        }
+
+        var sessionCookie = Roblox.Website.Middleware.SessionMiddleware.CreateJwt(new Middleware.JwtEntry
+        {
+            sessionId = newSessionId,
+            createdAt = now,
+        });
+        HttpContext.Response.Cookies.Append(Middleware.SessionMiddleware.CookieName, sessionCookie, new CookieOptions
+        {
+            Secure = true,
+            HttpOnly = true,
+            Expires = DateTimeOffset.UtcNow.AddDays(364),
+            IsEssential = true,
+            Path = "/",
+            SameSite = SameSiteMode.Lax,
+        });
+
+        return Ok(new { success = true });
+    }
+
     [HttpGet("metadata")]
     public dynamic GetMetadata()
     {
@@ -89,61 +181,62 @@ public class AuthenticationControllerV2 : ControllerBase
     [HttpPost("login")]
     public async Task Login([Required, FromBody] LoginRequest request)
     {
-        throw new RobloxException(503, 0, "Service temporarily unavailable");
         FeatureFlags.FeatureCheck(FeatureFlag.LoginEnabled);
         if (request.ctype != "username")
         {
             throw new BadRequestException(0, "Login type is not supported.");
         }
 
+        if (string.IsNullOrWhiteSpace(request.cvalue))
+        {
+            throw new BadRequestException(0, "Enter your username.");
+        }
+
+        if (string.IsNullOrEmpty(request.password))
+        {
+            throw new BadRequestException(0, "Enter your password.");
+        }
+
         long userId;
         try
         {
-            userId = await services.users.GetUserIdFromUsername(request.cvalue);
+            userId = await services.users.GetUserIdFromUsername(request.cvalue.Trim());
         }
-        catch (RecordNotFoundException e)
+        catch (RecordNotFoundException)
         {
-            throw new ForbiddenException(1, "Incorrect username or password. Please try again");
+            throw new ForbiddenException(1, "No account exists with that username.");
         }
 
-        var passwordOk = await services.users.VerifyPassword(userId, request.password);
+        bool passwordOk;
+        try
+        {
+            passwordOk = await services.users.VerifyPassword(userId, request.password);
+        }
+        catch (RecordNotFoundException)
+        {
+            throw new ForbiddenException(1, "This account does not have a usable password. Use Forgot password to reset it.");
+        }
+
         if (!passwordOk)
         {
-            throw new ForbiddenException(1, "Incorrect username or password. Please try again");
+            throw new ForbiddenException(1, "An account exists with that username, but the password is incorrect.");
+        }
+
+        var userInfo = await services.users.GetUserById(userId);
+        if (userInfo.accountStatus == AccountStatus.MustValidateEmail)
+        {
+            throw new ForbiddenException(2, "Verify your email address before signing in.");
         }
 
         await CreateSessionAndSetCookie(userId);
     }
 
     [HttpPost("signup")]
-    public async Task<SignupResponse> Signup([Required] SignUpRequest request)
+    public Task<SignupResponse> Signup([Required] SignUpRequest request)
     {
+        // Public registration must go through the Discord-verified Razor signup
+        // flow. Keep this legacy API endpoint disabled so it cannot bypass it.
         throw new RobloxException(503, 0, "Service temporarily unavailable");
-        FeatureFlags.FeatureCheck(FeatureFlag.SignupEnabled);
-        var usernameValid = await services.users.IsUsernameValid(request.username);
-        if (!usernameValid)
-            throw new BadRequestException(5, "Invalid Username");
-
-        var nameAvailable = await services.users.IsNameAvailableForSignup(request.username);
-        if (!nameAvailable)
-            throw new ForbiddenException(6, "Username is already taken");
-
-        var passwordValid = services.users.IsPasswordValid(request.password);
-        if (!passwordValid)
-            throw new ForbiddenException(9, "Password is too simple");
-        
-        // Initial cooldown check - to prevent people spamming attempts
-        await services.cooldown.CooldownCheck($"signup:step1:" + GetIP(), TimeSpan.FromSeconds(5));
-        // Now make the account
-        var createdUser =
-            await services.users.CreateUser(request.username, request.password, Enum.Parse<Gender>(request.gender));
-
-        await CreateSessionAndSetCookie(createdUser.userId);
-        
-        return new SignupResponse()
-        {
-            userId = createdUser.userId,
-        };
     }
 
     [HttpPost("logoutfromallsessionsandreauthenticate")]

@@ -3,158 +3,150 @@ import { createUseStyles } from "react-jss";
 import { login } from "../../../services/auth";
 import useButtonStyles from "../../../styles/buttonStyles";
 import ActionButton from "../../actionButton";
-import getFlag from "../../../lib/getFlag";
-import GetCookie from "./getCookie";
-const loginThroughCookieRequired = getFlag('requireLoginThroughCookie', true);
-import axios from 'axios';
 
 const useStyles = createUseStyles({
     header: {
-        fontSize: '35px',
+        fontSize: "35px",
+        color: "#343434",
+        marginBottom: "8px",
     },
     input: {
-        width: 'calc(100% - 90px)',
-        display: 'inline-block',
+        width: "calc(100% - 90px)",
+        display: "inline-block",
     },
     inputLabel: {
-        width: '90px',
-        display: 'inline-block',
-        color: '#343434',
+        width: "90px",
+        display: "inline-block",
+        color: "#343434",
     },
     signInButtonWrapper: {
-        float: 'right',
+        float: "right",
     },
     loginWrapper: {
-        maxWidth: '325px',
-    }
+        maxWidth: "360px",
+    },
+    helpLink: {
+        display: "inline-block",
+        marginTop: "12px",
+        fontSize: "13px",
+    },
 });
 
-const sendLoginRequest = async (value) => {
-    let csrf = '';
-    let csrfRetires = 0;
-    while (true) {
-        if (csrfRetires >= 3)
-            throw new Error('Csrf failure after max retries - are cookies enabled?');
-
-        try {
-            return await axios.post('/api/validate-and-add-cookie', {
-                cookie: value,
-            }, {
-                headers: {
-                    'x-csrf-token': csrf,
-                },
-            });
-        }catch(e) {
-            const result = e.response;
-            if (result) {
-                if (result.status === 403 && result.headers['x-csrf-token']) {
-                    csrf = result.headers['x-csrf-token'];
-                    csrfRetires++
-                    continue;
-                }
-            }
-            throw e;
-        }
-
-    }
-}
-
-const LoginArea = props => {
+const LoginArea = () => {
     const buttonStyles = useButtonStyles();
     const s = useStyles();
     const usernameRef = useRef(null);
     const passwordRef = useRef(null);
-    const cookieRef = useRef(null);
     const [locked, setLocked] = useState(false);
-    const [feedback, setFeedback] = useState(null);
-    const [showCookieTutorial, setShowCookieTutorial] = useState(false);
+    const [feedback, setFeedback] = useState("");
 
-    const onLoginClick = e => {
-        setFeedback(null);
-        if (loginThroughCookieRequired || cookieRef.current.value) {
-            let value = cookieRef.current.value.trim();
-            if (value.startsWith('.ROBLOSECURITY=')) {
-                value = value.slice(15);
-            }
-            if (!value.startsWith('_|WARNING:-DO-NOT-SHARE-THIS.--Sharing-this-will-allow-someone-to-log-in-as-you-and-to-steal-your-ROBUX-and-items.|')) {
-                setFeedback('This cookie does not look valid. It should start with "_|WARNING:-DO-NOT-SHARE".');
-                return;
-            }
-            setLocked(true);
-            // We use an api instead of document.cookie so that it can be httponly
-            sendLoginRequest(value).then(() => {
-                window.location.href = '/home';
-            })
+    const onLoginClick = async (event) => {
+        if (event && event.preventDefault) event.preventDefault();
+        if (locked) return;
+        setFeedback("");
+
+        const username = (usernameRef.current?.value || "").trim();
+        const password = passwordRef.current?.value || "";
+        if (!username) {
+            setFeedback("Enter your username.");
+            usernameRef.current?.focus();
+            return;
+        }
+        if (!password) {
+            setFeedback("Enter your password.");
+            passwordRef.current?.focus();
             return;
         }
 
         setLocked(true);
-        login({
-            username: usernameRef.current.value,
-            password: passwordRef.current.value,
-        }).then(() => {
-            window.location.href = '/home';
-        }).catch(e => {
-            setFeedback(e.response?.data?.errors[0]?.message || e.message);
-        }).finally(() => {
-            setLocked(false);
-        })
-    }
+        try {
+            // The backend issues a secure, HttpOnly account session cookie.
+            await login({ username, password });
+            window.location.assign("/home");
+        } catch (error) {
+            const apiMessage = error?.response?.data?.errors?.[0]?.message;
+            const normalizedApiMessage = typeof apiMessage === "string"
+                ? apiMessage.trim().toLowerCase()
+                : "";
+            const accountNotFound =
+                normalizedApiMessage.includes("no account exists with that username") ||
+                normalizedApiMessage.includes("account not found");
 
-    return <div className='row'>
-        {
-            showCookieTutorial ? <GetCookie setVisible={setShowCookieTutorial} /> : null
+            const message = accountNotFound
+                ? "Account not found! Try again."
+                : apiMessage ||
+                    (error?.response?.status === 503
+                        ? "Login is temporarily unavailable. Please try again later."
+                        : error?.message) ||
+                    "Unable to sign in. Check your connection and try again.";
+            setFeedback(message);
+        } finally {
+            setLocked(false);
         }
-        <div className='col-12'>
-            <h1 className={s.header}>Login to ROBLOX</h1>
-            {feedback && <p className='mb-2 mt-1 text-danger'>{feedback}</p>}
+    };
+
+    const onEnter = (event) => {
+        if (event.key === "Enter") onLoginClick(event);
+    };
+
+    return <div className="row">
+        <div className="col-12">
+            <h1 className={s.header}>Log in to Temporia</h1>
+            <p className="text-muted mb-3">Use your Temporia username and password.</p>
+            {feedback && <div className="alert alert-danger py-2 mb-3" role="alert">{feedback}</div>}
         </div>
-        <div className='col-12'>
-            <div className={'ms-4 me-4 ' + s.loginWrapper + ' ' + (loginThroughCookieRequired ? s.loginWrapperCookie : '')}>
-                {
-                    loginThroughCookieRequired ? <>
-                        <div>
-                            <p className='fw-bold me-4 mb-0'>.ROBLOSECURITY Cookie:</p>
-                            <p className='mb-2'>
-                                <a href='#' className='fst-italic' onClick={e => {
-                                    e.preventDefault();
-                                    setShowCookieTutorial(true);
-                                }}>
-                                    How do I get this?
-                                </a>
-                            </p>
-                        </div>
-                        <div>
-                            <textarea disabled={locked} rows={7} className='w-100' ref={cookieRef} />
-                        </div>
-                    </> : <>
-                        <div>
-                            <div className={s.inputLabel}>
-                                <p className='fw-bold me-4'>Username:</p>
-                            </div>
-                            <div className={s.input}>
-                                <input disabled={locked} type='text' className='w-100' ref={usernameRef}></input>
-                            </div>
-                        </div>
-                        <div className='mt-2'>
-                            <div className={s.inputLabel}>
-                                <p className='fw-bold me-4'>Password:</p>
-                            </div>
-                            <div className={s.input}>
-                                <input disabled={locked} type='password' className='w-100' ref={passwordRef}></input>
-                            </div>
-                        </div>
-                    </>
-                }
-                <div className='mt-2'>
-                    <div className={s.signInButtonWrapper}>
-                        <ActionButton disabled={locked} label='Sign In' className={buttonStyles.continueButton} onClick={onLoginClick}></ActionButton>
+        <div className="col-12">
+            <div className={"ms-4 me-4 " + s.loginWrapper}>
+                <div>
+                    <div className={s.inputLabel}>
+                        <label className="fw-bold me-4" htmlFor="temporia-login-username">Username:</label>
+                    </div>
+                    <div className={s.input}>
+                        <input
+                            id="temporia-login-username"
+                            name="username"
+                            disabled={locked}
+                            type="text"
+                            className="w-100 form-control"
+                            placeholder="Username"
+                            autoComplete="username"
+                            ref={usernameRef}
+                            onKeyDown={onEnter}
+                        />
                     </div>
                 </div>
+                <div className="mt-2">
+                    <div className={s.inputLabel}>
+                        <label className="fw-bold me-4" htmlFor="temporia-login-password">Password:</label>
+                    </div>
+                    <div className={s.input}>
+                        <input
+                            id="temporia-login-password"
+                            name="password"
+                            disabled={locked}
+                            type="password"
+                            className="w-100 form-control"
+                            placeholder="Password"
+                            autoComplete="current-password"
+                            ref={passwordRef}
+                            onKeyDown={onEnter}
+                        />
+                    </div>
+                </div>
+                <div className="mt-3 clearfix">
+                    <div className={s.signInButtonWrapper}>
+                        <ActionButton
+                            disabled={locked}
+                            label={locked ? "Signing in..." : "Sign In"}
+                            className={buttonStyles.continueButton}
+                            onClick={onLoginClick}
+                        />
+                    </div>
+                </div>
+                <a className={s.helpLink} href="/auth/password-reset">Forgot your password?</a>
             </div>
         </div>
-
-    </div>
-}
+    </div>;
+};
 
 export default LoginArea;

@@ -1,43 +1,110 @@
 @page "/auth/signup"
 @model Roblox.Website.Pages.Auth.Signup
-
 @{
     Layout = "Shared/_Layout";
-    var htmlClassNames = "col-12 col-md-6 offset-md-3 col-lg-4 offset-lg-4";
 }
-<div class="container mt-4">
-    <div class="row">
-        <div class="@htmlClassNames">
-            <div class="card card-body">
-                <h2>Sign Up</h2>
-                @if (Model.applicationId != null && Model.invite == null)
-                {
-                    <p>If you already have an account you'd like to reactivate, you can <a href="/auth/login?applicationId=@Model.applicationId">login here</a>.</p>
-                }
-                @if (Model.invite != null)
-                {
-                    <p>You have been invited to this website by <span class="fw-bolder">@Model.inviterUsername</span>.</p>
-                    <p>To sign up, just enter a username and password.</p>
-                    {
-                        // Password notice only applies to invited users. Application users can recover through matrix account.
+@section MetaTags {
+    <title>Sign Up | Temporia</title>
+    <meta name="description" content="Create a Temporia account and start playing, creating, and making friends." />
+    <style>
+        body { background:#f1f3f5!important; color:#393b3d; font-family:Arial,Helvetica,sans-serif; }
+        .tem-signup { max-width:1040px; margin:30px auto 55px; padding:0 18px; }
+        .tem-signup-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:18px; }
+        .tem-signup-brand { display:flex; align-items:center; gap:10px; color:#333; font-size:28px; font-weight:700; text-decoration:none; }
+        .tem-signup-brand img { width:42px; height:42px; }
+        .tem-signup-tag { color:#777; font-size:12px; font-weight:700; letter-spacing:1.3px; }
+        .tem-signup-card { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); overflow:hidden; background:#fff; border:1px solid #d5d7da; border-radius:4px; box-shadow:0 2px 5px #0002; }
+        .tem-signup-form { padding:34px 38px; min-width:0; }
+        .tem-signup-kicker { color:#287b45; font-size:12px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; }
+        .tem-signup-title { margin:8px 0; color:#303b33; font-size:30px; font-weight:700; line-height:1.15; }
+        .tem-signup-copy { margin:0 0 22px; color:#68736c; font-size:14px; line-height:1.5; }
+        .tem-signup-field { margin-bottom:16px; }
+        .tem-signup-field label { display:block; margin-bottom:6px; color:#4b554e; font-size:13px; font-weight:700; }
+        .tem-signup-field input { width:100%; height:42px; padding:8px 11px; border:1px solid #bdc6bf; border-radius:3px; font-size:15px; box-sizing:border-box; }
+        .tem-signup-field input:focus { outline:0; border-color:#278447; box-shadow:0 0 0 2px #27844722; }
+        .tem-signup-button { width:100%; margin-top:4px; padding:11px 16px; border:1px solid #1f6d38; border-radius:3px; background:#278447; color:white; font-size:16px; font-weight:700; cursor:pointer; }
+        .tem-signup-button:hover { background:#1f6d38; }
+        .tem-signup-button:disabled { opacity:.55; cursor:not-allowed; }
+        .tem-signup-error { margin:0 0 16px; padding:10px 12px; border:1px solid #efc5c5; border-radius:3px; background:#fff2f2; color:#a52828; font-size:13px; }
+        .tem-signup-art { display:flex; min-width:0; flex-direction:column; justify-content:center; padding:28px; background:linear-gradient(145deg,#e7f4ea,#f5f8f6 62%,#e4f0e7); }
+        .tem-signup-art h2 { margin:0 0 8px; color:#315b3c; font-size:25px; font-weight:700; }
+        .tem-signup-art p { margin:0 0 18px; color:#637568; font-size:14px; line-height:1.5; }
+        .tem-signup-images { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+        .tem-signup-images img { width:100%; height:155px; object-fit:cover; border:4px solid white; border-radius:3px; box-shadow:0 1px 4px #0003; }
+        .tem-signup-foot { margin-top:17px; color:#777; font-size:12px; text-align:center; }
+        .tem-signup a { color:#287b45; }
+        .tem-signup-verify { margin:0 0 18px; padding:12px; border:1px solid #cbd9cd; border-radius:3px; background:#f4f8f4; font-size:13px; }
+        .tem-signup-verify a { display:inline-block; margin-top:6px; padding:8px 12px; border-radius:3px; background:#5865f2; color:#fff; font-weight:700; text-decoration:none; }
+        .tem-signup-verify a:hover { background:#4752c4; color:#fff; }
+        .tem-signup-verify strong { color:#287b45; }
+        @@media(max-width:767px) {
+            .tem-signup { margin:15px auto 35px; padding:0 12px; }
+            .tem-signup-card { grid-template-columns:1fr; }
+            .tem-signup-form { padding:25px 21px; }
+            .tem-signup-art { padding:22px; }
+            .tem-signup-images img { height:115px; }
+            .tem-signup-tag { display:none; }
+        }
+    </style>
+}
+<div class="tem-signup">
+    <header class="tem-signup-head">
+        <a class="tem-signup-brand" href="/"><img src="/img/temporia-icon.svg" alt="Temporia" /><span>Temporia</span></a>
+        <span class="tem-signup-tag">PLAY · CREATE · MAKE FRIENDS</span>
+    </header>
+    <div class="tem-signup-card">
+        <section class="tem-signup-form">
+            <div class="tem-signup-kicker">Join the community</div>
+            <h1 class="tem-signup-title">Sign up and start having fun!</h1>
+            <p class="tem-signup-copy">Create your account to explore games, build experiences, and meet friends.</p>
+            @if (Model.invite != null) {
+                <p class="small text-muted">You've been invited by <strong>@Model.inviterUsername</strong>.</p>
+            }
+            @if (Model.errorMessage != null) {
+                <div class="tem-signup-error" role="alert">@Model.errorMessage</div>
+            }
+            <div class="tem-signup-verify">
+                @if (Model.discordVerified) {
+                    <strong>Discord verified</strong>
+                    <div>Verified as @Model.discordUsername. You can finish creating your account.</div>
+                } else if (Model.discordEnabled) {
+                    <div><strong>Verify your Discord account to continue.</strong></div>
+                    <a href="/auth/discord/verify">Verify with Discord</a>
+                    @if (!string.IsNullOrWhiteSpace(Model.discordInviteUrl)) {
+                        <div class="mt-2"><a href="@Model.discordInviteUrl" target="_blank" rel="noopener noreferrer">Join the Temporia Discord</a></div>
                     }
-                    <p><span class="fw-bolder text-danger">IMPORTANT PASSWORD NOTICE:</span> You cannot recover your password if you forget it. You should use a password manager such as <a href="https://1password.com/" rel="nofollow noopener noreferrer" target="_blank">1Password</a> or <a href="https://bitwarden.com/" rel="nofollow noopener noreferrer" target="_blank">Bitwarden</a>.</p>
+                } else {
+                    <strong>Discord verification is currently unavailable.</strong>
+                    <div>The administrator must configure the Discord OAuth connection before signup is enabled.</div>
                 }
-                else
-                {
-                    <p>To sign up, just enter a username and password.</p>
-                }
-                @if (Model.errorMessage != null)
-                {
-                    <p class="text-danger">@Model.errorMessage</p>
-                }
-                <form method="post">
-                    <input disabled="@Model.signupDisabled" type="text" placeholder="Username" name="username" class="form-control mb-1"/>
-                    <input disabled="@Model.signupDisabled" type="password" placeholder="Password" name="password" class="form-control mb-1"/>
-                    @Html.AntiForgeryToken()
-                    <input disabled="@Model.signupDisabled" class="btn btn-primary mt-2" type="submit" value="Sign Up" id="signup-submit"/>
-                </form>
             </div>
-        </div>
+            <form method="post" autocomplete="on">
+                @Html.AntiForgeryToken()
+                @if (!string.IsNullOrEmpty(Model.inviteId)) {
+                    <input type="hidden" name="inviteId" value="@Model.inviteId" />
+                }
+                <div class="tem-signup-field">
+                    <label for="signup-username">Username</label>
+                    <input id="signup-username" disabled="@Model.signupDisabled" type="text" name="username" placeholder="Choose a username" minlength="3" maxlength="20" pattern="(?:[A-Za-z0-9][A-Za-z0-9_]*[A-Za-z0-9]|[A-Za-z0-9][A-Za-z0-9_]* [A-Za-z0-9_]*[A-Za-z0-9])" title="Use 3-20 letters, numbers, underscores, and at most one internal space." autocomplete="username" required />
+                </div>
+                <div class="tem-signup-field">
+                    <label for="signup-password">Password</label>
+                    <input id="signup-password" disabled="@Model.signupDisabled" type="password" name="password" placeholder="Create a password" autocomplete="new-password" required />
+                </div>
+                <div class="h-captcha mt-3 mb-3" data-sitekey="@Model.siteKey" data-theme="light"></div>
+                <button disabled="@Model.signupDisabled" class="tem-signup-button" type="submit" id="signup-submit">Sign Up</button>
+                <p class="tem-signup-copy" style="font-size:11px;margin:14px 0 0;">By signing up, you agree to our <a href="/auth/tos">Terms of Use</a> and <a href="/auth/privacy">Privacy Policy</a>.</p>
+            </form>
+        </section>
+        <aside class="tem-signup-art" aria-label="Explore Temporia">
+            <h2>Your next adventure starts here.</h2>
+            <p>Explore community-made worlds and experiences from Temporia players.</p>
+            <div class="tem-signup-images">
+                <img src="/img/temporia-game-one.webp" alt="A Temporia game world" />
+                <img src="/img/temporia-game-two.webp" alt="A classic blocky character in a game world" />
+            </div>
+        </aside>
     </div>
+    <div class="tem-signup-foot">Already have an account? <a href="/auth/login">Log In</a></div>
 </div>
+<script src="https://js.hcaptcha.com/1/api.js" async defer></script>

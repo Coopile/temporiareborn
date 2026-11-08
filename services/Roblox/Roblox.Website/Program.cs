@@ -16,13 +16,95 @@ domain.SetData("REGEX_DEFAULT_MATCH_TIMEOUT", TimeSpan.FromSeconds(5));
 
 IConfiguration configuration = new ConfigurationBuilder()
     .AddJsonFile("appsettings.json")
+    .AddEnvironmentVariables()
     .Build();
 
 var builder = WebApplication.CreateBuilder(args);
 
-// DB
-Roblox.Services.Database.Configure(configuration.GetSection("Postgres").Value);
-Roblox.Services.Cache.Configure(configuration.GetSection("Redis").Value);
+// DB and distributed cache. Render's linked Postgres resource commonly exposes
+// DATABASE_URL as a postgres:// or postgresql:// URI. Keep the legacy Postgres
+// setting supported for existing deployments.
+var databaseConnectionString = configuration["DATABASE_URL"];
+if (string.IsNullOrWhiteSpace(databaseConnectionString) ||
+    databaseConnectionString.Equals("SET_IN_RENDER_ENVIRONMENT", StringComparison.OrdinalIgnoreCase))
+{
+    databaseConnectionString = configuration.GetSection("Postgres").Value;
+}
+
+if (string.IsNullOrWhiteSpace(databaseConnectionString) ||
+    databaseConnectionString.Equals("SET_IN_RENDER_ENVIRONMENT", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("Postgres is not configured. Link the Temporia Postgres database to this backend service as DATABASE_URL, or set the legacy Postgres connection string.");
+}
+
+if (Uri.TryCreate(databaseConnectionString, UriKind.Absolute, out var databaseUri) &&
+    (databaseUri.Scheme.Equals("postgres", StringComparison.OrdinalIgnoreCase) ||
+     databaseUri.Scheme.Equals("postgresql", StringComparison.OrdinalIgnoreCase)))
+{
+    var credentials = databaseUri.UserInfo.Split(':', 2);
+    var databaseName = Uri.UnescapeDataString(databaseUri.AbsolutePath.Trim('/'));
+    if (credentials.Length != 2 || string.IsNullOrWhiteSpace(databaseUri.Host) ||
+        string.IsNullOrWhiteSpace(databaseName) || string.IsNullOrWhiteSpace(credentials[0]))
+    {
+        throw new InvalidOperationException("DATABASE_URL must include a PostgreSQL host, database name, username, and password.");
+    }
+
+    // Render's internal database URL has no sslmode parameter and does not
+    // require TLS. Its optional internal TLS certificates are self-signed.
+    // Render's external URL includes sslmode=require; preserve that and
+    // explicitly trust the certificate as required by Npgsql 6.
+    var requestedSslMode = databaseUri.Query
+        .TrimStart('?')
+        .Split('&', StringSplitOptions.RemoveEmptyEntries)
+        .Select(parameter => parameter.Split('=', 2))
+        .Where(parts => parts.Length == 2 &&
+            Uri.UnescapeDataString(parts[0]).Equals("sslmode", StringComparison.OrdinalIgnoreCase))
+        .Select(parts => Uri.UnescapeDataString(parts[1]))
+        .FirstOrDefault();
+
+    var sslMode = requestedSslMode?.ToLowerInvariant() switch
+    {
+        "disable" => Npgsql.SslMode.Disable,
+        "allow" => Npgsql.SslMode.Allow,
+        "prefer" => Npgsql.SslMode.Prefer,
+        "require" => Npgsql.SslMode.Require,
+        "verify-ca" => Npgsql.SslMode.VerifyCA,
+        "verify-full" => Npgsql.SslMode.VerifyFull,
+        null or "" => databaseUri.IsLoopback ? Npgsql.SslMode.Prefer : Npgsql.SslMode.Disable,
+        _ => throw new InvalidOperationException("DATABASE_URL contains an unsupported sslmode value."),
+    };
+
+    var connectionBuilder = new Npgsql.NpgsqlConnectionStringBuilder
+    {
+        Host = databaseUri.Host,
+        Port = databaseUri.IsDefaultPort ? 5432 : databaseUri.Port,
+        Database = databaseName,
+        Username = Uri.UnescapeDataString(credentials[0]),
+        Password = Uri.UnescapeDataString(credentials[1]),
+        SslMode = sslMode,
+        TrustServerCertificate = sslMode == Npgsql.SslMode.Require,
+    };
+    databaseConnectionString = connectionBuilder.ConnectionString;
+}
+
+Roblox.Services.Database.Configure(databaseConnectionString);
+
+// Render commonly exposes Key Value connection details as REDIS_URL.
+// Keep the existing Redis setting compatible with prior deployments as a fallback.
+var redisConnectionString = configuration["REDIS_URL"];
+if (string.IsNullOrWhiteSpace(redisConnectionString) ||
+    redisConnectionString.Equals("SET_IN_RENDER_ENVIRONMENT", StringComparison.OrdinalIgnoreCase))
+{
+    redisConnectionString = configuration.GetSection("Redis").Value;
+}
+
+if (string.IsNullOrWhiteSpace(redisConnectionString) ||
+    redisConnectionString.Equals("SET_IN_RENDER_ENVIRONMENT", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("Redis is not configured. Set REDIS_URL to the Render Key Value connection URL, or set the Redis configuration value.");
+}
+
+Roblox.Services.Cache.Configure(redisConnectionString);
 // Config
 Roblox.Configuration.CdnBaseUrl = configuration.GetSection("CdnBaseUrl").Value;
 Roblox.Configuration.AssetDirectory = configuration.GetSection("Directories:Asset").Value;

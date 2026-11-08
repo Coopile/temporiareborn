@@ -24,9 +24,57 @@ public class DistributedCache
         return DateTime.UtcNow > value.Item2;
     }
 
+    private static ConfigurationOptions ParseConnectionOptions(string connectUrl)
+    {
+        // Render Key Value provides redis:// or rediss:// URLs. StackExchange.Redis
+        // uses its own host:port,key=value format, so translate URLs before connecting.
+        if (Uri.TryCreate(connectUrl, UriKind.Absolute, out var redisUri) &&
+            (redisUri.Scheme.Equals("redis", StringComparison.OrdinalIgnoreCase) ||
+             redisUri.Scheme.Equals("rediss", StringComparison.OrdinalIgnoreCase)))
+        {
+            var useTls = redisUri.Scheme.Equals("rediss", StringComparison.OrdinalIgnoreCase);
+            var options = new ConfigurationOptions
+            {
+                AbortOnConnectFail = false,
+                Ssl = useTls,
+                SslHost = useTls ? redisUri.Host : null,
+            };
+
+            var port = redisUri.IsDefaultPort ? (useTls ? 6380 : 6379) : redisUri.Port;
+            options.EndPoints.Add(redisUri.Host, port);
+
+            if (!string.IsNullOrEmpty(redisUri.UserInfo))
+            {
+                var credentials = redisUri.UserInfo.Split(':', 2);
+                if (credentials.Length == 2)
+                {
+                    var user = Uri.UnescapeDataString(credentials[0]);
+                    if (!string.IsNullOrEmpty(user))
+                        options.User = user;
+                    options.Password = Uri.UnescapeDataString(credentials[1]);
+                }
+                else
+                {
+                    options.Password = Uri.UnescapeDataString(credentials[0]);
+                }
+            }
+
+            var databasePath = redisUri.AbsolutePath.Trim('/');
+            if (int.TryParse(databasePath, out var database))
+                options.DefaultDatabase = database;
+
+            return options;
+        }
+
+        var parsedOptions = ConfigurationOptions.Parse(connectUrl);
+        parsedOptions.AbortOnConnectFail = false;
+        return parsedOptions;
+    }
+
     public static void Configure(string connectUrl)
     {
-        redis = ConnectionMultiplexer.Connect(connectUrl);
+        var options = ParseConnectionOptions(connectUrl);
+        redis = ConnectionMultiplexer.Connect(options);
         Task.Run(async () =>
         {
             while (true)

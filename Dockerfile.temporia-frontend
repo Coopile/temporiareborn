@@ -3,7 +3,11 @@ WORKDIR /app
 COPY services/2016-roblox-main/package*.json ./
 RUN npm ci
 COPY services/2016-roblox-main/ ./
-ARG TEMPORIA_BACKEND_URL=http://localhost:5000
+# Render exposes service environment variables as Docker build args.
+# Support either frontend variable name and keep the production backend as a safe default.
+ARG BACKEND_URL
+ARG TEMPORIA_BACKEND_URL=https://temporia-backend-8hl5.onrender.com
+ENV BACKEND_URL=${BACKEND_URL}
 ENV TEMPORIA_BACKEND_URL=${TEMPORIA_BACKEND_URL}
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build

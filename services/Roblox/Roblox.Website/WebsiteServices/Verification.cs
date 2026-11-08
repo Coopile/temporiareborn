@@ -101,9 +101,24 @@ public class ApplicationWebsiteService : WebsiteService
                         throw new AccountTooNewException();
                     }
 
-                    if (!AppSocialMedia.IsVerificationPhraseInString(verificationPhrase, userDesc.description))
+                    if (string.IsNullOrWhiteSpace(userDesc.description))
                     {
-                        throw new UnableToFindVerificationPhraseException("Could not find verification phrase in your Roblox about me section. If you recently updated your \"about\" section, you may have to wait a few minutes and try again.");
+                        Writer.Info(LogGroup.ApplicationSocial,
+                            "Roblox About verification could not read a public description for user {0}.",
+                            userId);
+                        throw new UnableToFindVerificationPhraseException(
+                            "Roblox did not return any public About text for that profile. Check that the profile is public, that the About section was saved, and that the Roblox profile URL points to the correct account.");
+                    }
+
+                    var phraseFound = AppSocialMedia.IsVerificationPhraseInString(verificationPhrase, userDesc.description);
+                    Writer.Info(LogGroup.ApplicationSocial,
+                        "Roblox About verification for user {0}: descriptionLength={1}, phraseFound={2}.",
+                        userId, userDesc.description.Length, phraseFound);
+
+                    if (!phraseFound)
+                    {
+                        throw new UnableToFindVerificationPhraseException(
+                            "Roblox returned the profile's public About text, but the complete current verification phrase was not present. Make sure the profile URL is yours, copy the newly displayed full phrase into About (not display name/status), save it, and submit again.");
                     }
 #endif
                     verifiedUrl = socialData.url;

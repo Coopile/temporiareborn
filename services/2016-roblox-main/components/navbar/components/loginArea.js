@@ -39,7 +39,7 @@ const LoginArea = props => {
       <div className='row'>
         <div className='col-6'>
           <p className={s.text}>
-            <a className={s.link} href='/Auth/Signup'>
+            <a className={s.link} href="/auth/signup">
               Sign Up
             </a>
           </p>

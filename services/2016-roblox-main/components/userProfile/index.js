@@ -30,15 +30,27 @@ const UserProfile = props => {
   const auth = AuthenticationStore.useContainer();
   useEffect(() => {
     store.setUserId(props.userId);
-  }, [props]);
+  }, [props.userId]);
 
   useEffect(() => {
     if (auth.isPending || !auth.userId || !store.userId) return;
     store.getFriendStatus(auth.userId);
   }, [store.userId, auth.userId, auth.isPending]);
 
-  if (!store.userId || !store.userInfo || auth.isPending) {
-    return null;
+  if (!props.userId) {
+    return <div className="container"><div className="alert alert-info mt-3" role="status">Loading profile...</div></div>;
+  }
+  if (
+    auth.isPending ||
+    !store.userId ||
+    String(store.userId) !== String(props.userId) ||
+    store.isLoading ||
+    (!store.userInfo && !store.lastError)
+  ) {
+    return <div className="container"><div className="alert alert-info mt-3" role="status">Loading profile...</div></div>;
+  }
+  if (store.lastError || !store.userInfo) {
+    return <NotFoundPage />;
   }
   if (store.userInfo.isBanned) {
     return <NotFoundPage/>

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 using Roblox.Logging;
 using Roblox.Models.Staff;
@@ -224,14 +225,43 @@ public class AppSocialMedia
         return null;
     }
 
+    private static string NormalizeVerificationText(string value)
+    {
+        // Roblox profile descriptions may contain line breaks, punctuation, or
+        // Unicode spacing characters around a phrase. Normalize separators
+        // while preserving the exact sequence of required words.
+        var normalized = value.Normalize(NormalizationForm.FormKC);
+        var builder = new StringBuilder(normalized.Length);
+        var pendingSpace = false;
+
+        foreach (var character in normalized)
+        {
+            if (char.IsLetterOrDigit(character))
+            {
+                if (pendingSpace && builder.Length > 0)
+                    builder.Append(' ');
+
+                builder.Append(char.ToLowerInvariant(character));
+                pendingSpace = false;
+            }
+            else
+            {
+                pendingSpace = true;
+            }
+        }
+
+        return builder.ToString();
+    }
+
     public static bool IsVerificationPhraseInString(string verificationPhrase, string? text)
     {
-        if (string.IsNullOrWhiteSpace(text))
+        if (string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(verificationPhrase))
             return false;
 
-        text = text.ToLower();
-        verificationPhrase = verificationPhrase.ToLower();
-        return text.Contains(verificationPhrase);
+        var normalizedPhrase = NormalizeVerificationText(verificationPhrase);
+        var normalizedText = NormalizeVerificationText(text);
+        return normalizedPhrase.Length > 0 &&
+               normalizedText.Contains(normalizedPhrase, StringComparison.Ordinal);
     }
 
     public virtual bool IsRedirectProfile()

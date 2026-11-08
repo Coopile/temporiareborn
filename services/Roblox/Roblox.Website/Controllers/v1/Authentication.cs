@@ -54,6 +54,11 @@ public class AuthenticationController : ControllerBase
     [HttpGet("usernames/validate")]
     public async Task<NameChangeAvailableResponse> ValidateUsername([Required, FromQuery] string username, [Required, FromQuery] string context)
     {
+        if (!await services.users.IsUsernameValid(username))
+        {
+            return new NameChangeAvailableResponse(2, "Username must be 3-20 characters and may contain only letters, numbers, underscores, and at most one internal space.");
+        }
+
         if (context == "UsernameChange" && userSession != null)
         {
             var available = await services.users.IsNameAvailableForNameChange(userSession.userId, username);

@@ -1,97 +1,131 @@
 import React, { useEffect, useState } from "react";
 import { createUseStyles } from "react-jss";
 import AuthenticationStore from "../../stores/authentication";
-import NavigationStore from "../../stores/navigation";
 import LinkEntry from "./components/linkEntry";
 
 const useNavSideBarStyles = createUseStyles({
   container: {
-    position: 'fixed',
-    top: 0,
+    position: "fixed",
+    top: p => p.top + "px",
     left: 0,
-    zIndex: 999,
+    zIndex: 1020,
+    height: p => "calc(100vh - " + p.top + "px)",
+    maxHeight: p => "calc(100dvh - " + p.top + "px)",
+    width: "168px",
+    maxWidth: "calc(100vw - 16px)",
+    transform: "translateX(0)",
+    visibility: "visible",
+    pointerEvents: "auto",
+    transition: "none",
+    boxShadow: "none",
+    overflow: "hidden",
+    "@media(max-width: 600px)": {
+      width: "132px",
+    },
   },
   card: {
-    width: '175px',
-    background: '#f2f2f2',
-    height: '100vh',
-    paddingLeft: '10px',
-    paddingRight: '10px',
+    boxSizing: "border-box",
+    width: "100%",
+    height: "100%",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    background: "#f6f9f6",
+    padding: "0 10px 20px 3px",
+    borderRight: "1px solid #cfd9cd",
   },
   username: {
-    fontSize: '18px',
-    paddingTop: '8px',
-    paddingBottom: '5px',
-    marginBottom: 0,
-    color: '#1e1e1f',
+    fontSize: "18px",
+    fontWeight: 600,
+    padding: "11px 0 5px",
+    margin: 0,
+    color: "#252525",
+    borderBottom: "2px solid #d2ddd0",
+    overflowWrap: "anywhere",
+    "@media(max-width: 600px)": {
+      fontSize: "15px",
+    },
   },
-  divider: {
-    borderBottom: '2px solid #c3c3c3',
-    height: '2px',
-    width: '100%',
+  list: {
+    paddingTop: "9px",
+    "& a": {
+      color: "#333",
+      textDecoration: "none",
+    },
+    "& a:hover": {
+      color: "#287b3f",
+    },
+    "& .icon-nav-home, & .icon-nav-profile, & .icon-nav-message, & .icon-nav-friends, & .icon-nav-charactercustomizer, & .icon-nav-inventory, & .icon-nav-trade, & .icon-nav-group, & .icon-nav-forum, & .icon-nav-blog": {
+      verticalAlign: "middle",
+    },
+    "@media(max-width: 600px)": {
+      "& p, & span": {
+        fontSize: "14px",
+      },
+    },
   },
   upgradeNowButton: {
-    marginTop: '10px',
-    background: '#01a2fd',
-    fontSize: '15px',
-    fontWeight: 500,
-    width: '100%',
-    paddingTop: '8px',
-    paddingBottom: '8px',
-    textAlign: 'center',
-    color: 'white',
-    borderRadius: '4px',
-    '&:hover': {
-      background: '#3ab8ff',
-    },
+    marginTop: "12px",
+    marginBottom: 0,
+    background: "#278447",
+    fontSize: "15px",
+    fontWeight: 600,
+    width: "100%",
+    padding: "9px 8px",
+    textAlign: "center",
+    color: "#fff",
+    borderRadius: "3px",
+    "&:hover": { background: "#1f6d38" },
   },
 });
 
 const NavSideBar = props => {
   const authStore = AuthenticationStore.useContainer();
-  const navStore = NavigationStore.useContainer();
-  const mainNavBarRef = props.mainNavBarRef;
-  const [dimensions, setDimensions] = useState({
-    height: window.innerHeight,
-    width: window.innerWidth
-  })
-  const s = useNavSideBarStyles();
-  useEffect(() => {
-    window.addEventListener('resize', () => {
-      setDimensions({
-        height: window.innerHeight,
-        width: window.innerWidth
-      });
-    });
-  }, []);
-  const paddingTop = mainNavBarRef.current && mainNavBarRef.current.clientHeight + 'px' || 0;
+  const [top, setTop] = useState(54);
+  const s = useNavSideBarStyles({ top });
 
-  if (navStore.isSidebarOpen === false && dimensions.width <= 1300) {
-    return null;
-  }
+  useEffect(() => {
+    const navbar = props.mainNavBarRef && props.mainNavBarRef.current;
+    if (!navbar) return undefined;
+
+    const updateTop = () => {
+      const height = navbar.getBoundingClientRect().height;
+      setTop(height > 0 ? Math.ceil(height) : 54);
+    };
+
+    updateTop();
+    window.addEventListener("resize", updateTop);
+    return () => window.removeEventListener("resize", updateTop);
+  }, [props.mainNavBarRef]);
+
+  if (!authStore.isAuthenticated) return null;
 
   const isStaff = authStore.isStaff;
 
-  return <div className={s.container}>
-    <div className={s.card} style={{ paddingTop: paddingTop }}>
-      <p className={s.username}>{authStore.username}</p>
-      <div className={s.divider} />
-      <LinkEntry name='Home' url='/home' icon='icon-nav-home' />
-      <LinkEntry name='Profile' url={'/users/' + authStore.userId + '/profile'} icon='icon-nav-profile' />
-      <LinkEntry name='Messages' url='/My/Messages' icon='icon-nav-message' count={authStore.notificationCount.messages} />
-      <LinkEntry name='Friends' url={'/users/' + authStore.userId + '/friends'} icon='icon-nav-friends' count={authStore.notificationCount.friendRequests} />
-      <LinkEntry name='Character' url='/My/Character.aspx' icon='icon-nav-charactercustomizer' />
-      <LinkEntry name='Inventory' url={'/users/' + authStore.userId + '/inventory'} icon='icon-nav-inventory' />
-      <LinkEntry name='Trade' url='/My/Trades.aspx' icon='icon-nav-trade' count={authStore.notificationCount.trades} />
-      <LinkEntry name='Groups' url='/My/Groups.aspx' icon='icon-nav-group' />
-      <LinkEntry name='Forums' url='/Forum/Default.aspx' icon='icon-nav-forum' />
-      <LinkEntry name='Blog' url='/info/blog' icon='icon-nav-blog' />
-      {isStaff ? (
-        <LinkEntry name='Admin Panel' url='/admin' icon='icon-nav-friends' count={69} />
-      ) : null}
-      <a href='/BuildersClub/Upgrade.ashx'><p className={s.upgradeNowButton}>Upgrade Now</p></a>
+  return <aside
+    id="temporia-sidebar"
+    className={s.container}
+    aria-hidden="false"
+    aria-label="Main navigation"
+    role="navigation"
+  >
+    <div className={s.card}>
+      <p className={s.username}>{authStore.username || "Temporia"}</p>
+      <div className={s.list}>
+        <LinkEntry name="Home" url="/home" icon="icon-nav-home" />
+        <LinkEntry name="Profile" url={"/users/" + authStore.userId + "/profile"} icon="icon-nav-profile" />
+        <LinkEntry name="Messages" url="/My/Messages" icon="icon-nav-message" count={authStore.notificationCount.messages} />
+        <LinkEntry name="Friends" url={"/users/" + authStore.userId + "/friends"} icon="icon-nav-friends" count={authStore.notificationCount.friendRequests} />
+        <LinkEntry name="Avatar" url="/My/Character.aspx" icon="icon-nav-charactercustomizer" />
+        <LinkEntry name="Inventory" url={"/users/" + authStore.userId + "/inventory"} icon="icon-nav-inventory" />
+        <LinkEntry name="Trade" url="/My/Trades.aspx" icon="icon-nav-trade" count={authStore.notificationCount.trades} />
+        <LinkEntry name="Groups" url="/My/Groups.aspx" icon="icon-nav-group" />
+        <LinkEntry name="Forum" url="/Forum/Default.aspx" icon="icon-nav-forum" />
+        <LinkEntry name="Blog" url="/info/blog" icon="icon-nav-blog" />
+        {isStaff ? <LinkEntry name="Admin Panel" url="/admin" icon="icon-nav-friends" /> : null}
+        <a href="/BuildersClub/Upgrade.ashx"><p className={s.upgradeNowButton}>Upgrade Now</p></a>
+      </div>
     </div>
-  </div>
-}
+  </aside>;
+};
 
 export default NavSideBar;

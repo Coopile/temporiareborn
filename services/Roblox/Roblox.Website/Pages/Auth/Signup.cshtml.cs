@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.DataProtection;
+using System.Text.Json;
+using Roblox.Libraries.Captcha;
 using Roblox.AbuseDetection.Report;
 using Roblox.Dto.Users;
 using Roblox.Exceptions;
@@ -17,18 +20,101 @@ namespace Roblox.Website.Pages.Auth;
 
 public enum SignupMethod
 {
-    Application = 1,
-    InviteUrl
+    Public = 0,
+    InviteUrl = 1
 }
 
 public class Signup : RobloxPageModel
 {
+    private const string DiscordProofCookie = "temporia_discord_verified";
+    private readonly IDataProtector _discordProtector;
+    private readonly IDataProtector _signupHandoffProtector;
+    private readonly IConfiguration _configuration;
+
+    public Signup(IDataProtectionProvider dataProtectionProvider, IConfiguration configuration)
+    {
+        _discordProtector = dataProtectionProvider.CreateProtector("Temporia.Discord.Signup.v1");
+        _signupHandoffProtector = dataProtectionProvider.CreateProtector("Temporia.Signup.Handoff.v1");
+        _configuration = configuration;
+    }
+
+    public bool discordEnabled =>
+        !string.IsNullOrWhiteSpace(_configuration["Discord:ClientId"]) &&
+        !string.IsNullOrWhiteSpace(_configuration["Discord:ClientSecret"]);
+    public string discordInviteUrl => _configuration["Discord:InviteUrl"] ?? "";
+    public bool discordVerified { get; set; }
+    public string? discordUsername { get; set; }
+    public string siteKey => Roblox.Configuration.HCaptchaPublicKey;
+
+    [FromForm(Name = "h-captcha-response")]
+    public string? hCaptchaResponse { get; set; }
+
+    public sealed class DiscordSignupProof
+    {
+        public string Id { get; set; } = "";
+        public string Username { get; set; } = "";
+        public long ExpiresAt { get; set; }
+    }
+
+    private sealed class SignupHandoffTicket
+    {
+        public SignupHandoffTicket() { }
+        public string SessionId { get; set; } = "";
+        public long UserId { get; set; }
+        public long ExpiresAt { get; set; }
+    }
+
+    private string GetFrontendPublicUrl()
+    {
+        var configured = _configuration["FRONTEND_PUBLIC_URL"];
+        var value = string.IsNullOrWhiteSpace(configured)
+            ? "https://temporia-frontend.onrender.com"
+            : configured.Trim();
+
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)) ||
+            string.IsNullOrWhiteSpace(uri.Host) ||
+            !string.IsNullOrEmpty(uri.UserInfo) ||
+            !string.IsNullOrEmpty(uri.Query) ||
+            !string.IsNullOrEmpty(uri.Fragment))
+        {
+            return "https://temporia-frontend.onrender.com";
+        }
+
+        return uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
+    }
+
+    private DiscordSignupProof? ReadDiscordProof()
+    {
+        if (!HttpContext.Request.Cookies.TryGetValue(DiscordProofCookie, out var protectedProof) ||
+            string.IsNullOrWhiteSpace(protectedProof))
+        {
+            return null;
+        }
+
+        try
+        {
+            var json = _discordProtector.Unprotect(protectedProof);
+            var proof = JsonSerializer.Deserialize<DiscordSignupProof>(json);
+            if (proof == null || string.IsNullOrWhiteSpace(proof.Id) ||
+                string.IsNullOrWhiteSpace(proof.Username) ||
+                proof.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+            {
+                return null;
+            }
+
+            return proof;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     [BindProperty]
-    public string username { get; set; }
+    public string? username { get; set; }
     [BindProperty]
-    public string password { get; set; }
-    [BindProperty(SupportsGet = true)]
-    public string? applicationId { get; set; }
+    public string? password { get; set; }
     [BindProperty(SupportsGet = true)]
     public string? inviteId { get; set; }
     public UserInviteEntry? invite { get; set; }
@@ -68,20 +154,30 @@ public class Signup : RobloxPageModel
     {
         FeatureCheck();
         
-        if (string.IsNullOrEmpty(applicationId) && string.IsNullOrEmpty(inviteId))
-        {
-            return new RedirectResult("/");
-        }
-
-        if (userSession != null && applicationId is {Length: <= 128 and > 1})
-        {
-            var alreadyApproved = await services.users.IsUserApproved(userSession.userId);
-            if (!alreadyApproved)
-                await services.users.SetApplicationUserIdByJoinId(applicationId, userSession.userId);
-            return new RedirectResult("/");
-        }
+        // Keep /auth/signup directly accessible. A valid session should not
+        // make this URL bounce to /home; POST still prevents duplicate accounts.
 
         await SetupInvite();
+
+        var proof = ReadDiscordProof();
+        discordVerified = proof != null;
+        discordUsername = proof?.Username;
+        if (!discordEnabled) signupDisabled = true;
+
+        var discordErrorCode = HttpContext.Request.Query["discordError"].ToString();
+        if (!string.IsNullOrWhiteSpace(discordErrorCode))
+        {
+            errorMessage = discordErrorCode switch
+            {
+                "not_configured" => "Discord verification is not configured. Please contact the site administrator.",
+                "denied" => "Discord verification was cancelled.",
+                "state" => "Discord verification expired. Please try again.",
+                "email" => "Your Discord account must have a verified email address.",
+                "not_member" => "Join the Temporia Discord server before continuing.",
+                "guild_config" => "Discord server verification is not configured correctly.",
+                _ => "Discord verification failed. Please try again."
+            };
+        }
 
         return new PageResult();
     }
@@ -91,23 +187,33 @@ public class Signup : RobloxPageModel
         return Guid.TryParse(guid, out _);
     }
 
-    private const string InvalidIdMessage = "Invalid application or invite ID. Please confirm the URL was copy and pasted correctly, then try again.";
-    private const string ExpiredApplicationMessage = "For security reasons, this application has been expired. Please create a new application and try again.";
+    private const string InvalidIdMessage = "Invalid invite ID. Please confirm the URL was copied correctly, then try again.";
     
     public async Task<IActionResult> OnPost()
     {
-        // Error messages are intentionally vague. Let's keep it that way.
-        
-        if (string.IsNullOrEmpty(applicationId) && string.IsNullOrEmpty(inviteId))
-        {
-            Writer.Info(LogGroup.SignUp, "Sign up failed, empty applicationId and inviteId");
-            errorMessage = InvalidIdMessage;
-            return new PageResult();
-        }
+        // A signed-in user is already registered; don't create a duplicate account.
+        if (userSession != null)
+            return Redirect(GetFrontendPublicUrl() + "/");
 
         await SetupInvite();
 
-        FeatureFlags.FeatureCheck(FeatureFlag.SignupEnabled);
+        try
+        {
+            FeatureFlags.FeatureCheck(FeatureFlag.SignupEnabled);
+        }
+        catch (RobloxException)
+        {
+            errorMessage = "Signup is disabled at this time. Try again later.";
+            signupDisabled = true;
+            return new PageResult();
+        }
+
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
+        {
+            errorMessage = "Please enter a username and password.";
+            return new PageResult();
+        }
+        username = username.Trim();
         var ip = ControllerBase.GetIP(ControllerBase.GetRequesterIpRaw(HttpContext));
 
         try
@@ -122,32 +228,30 @@ public class Signup : RobloxPageModel
             return new PageResult();
         }
 
-        var redlockKey = "";
-        SignupMethod method;
-        if (applicationId != null)
+        var proof = ReadDiscordProof();
+        discordVerified = proof != null;
+        discordUsername = proof?.Username;
+        if (!discordEnabled)
         {
-            Writer.Info(LogGroup.SignUp, "Sign up has application id");
-            FeatureFlags.FeatureCheck(FeatureFlag.ApplicationsEnabled);
-            method = SignupMethod.Application;
-            // validate id
-            if (!IsGuidValid(applicationId))
-            {
-                Writer.Info(LogGroup.SignUp, "Invalid application guid");
-                errorMessage = InvalidIdMessage;
-                return new PageResult();
-            }
-            // validate app
-            var redeemable = await services.users.CanRedeemApplication(applicationId);
-            if (redeemable != ApplicationRedemptionFailureReason.Ok)
-            {
-                Writer.Info(LogGroup.SignUp, "Cannot redeem app: {0}", redeemable);
-                errorMessage = redeemable == ApplicationRedemptionFailureReason.Expired ? ExpiredApplicationMessage : InvalidIdMessage;
-                return new PageResult();
-            }
-
-            redlockKey = "SignUpWithApplicationId:v1:" + applicationId;
+            errorMessage = "Discord verification is not configured on this server. Please contact the site administrator.";
+            return new PageResult();
         }
-        else if (inviteId != null)
+        if (proof == null)
+        {
+            errorMessage = "Verify your Discord account before creating a Temporia account.";
+            return new PageResult();
+        }
+
+        if (string.IsNullOrWhiteSpace(hCaptchaResponse) ||
+            !await HCaptcha.IsValid(rawIpAddress, hCaptchaResponse))
+        {
+            errorMessage = "Complete the hCaptcha challenge correctly.";
+            return new PageResult();
+        }
+
+        var redlockKey = "";
+        SignupMethod method = SignupMethod.Public;
+        if (inviteId != null)
         {
             Writer.Info(LogGroup.SignUp, "Sign up with invite id");
             FeatureFlags.FeatureCheck(FeatureFlag.InvitesEnabled);
@@ -179,8 +283,9 @@ public class Signup : RobloxPageModel
         }
         else
         {
-            errorMessage = InvalidIdMessage;
-            return new PageResult();
+            // Public Temporia registration is serialized per IP and rate-limited below.
+            method = SignupMethod.Public;
+            redlockKey = "SignUpPublic:v1:" + ip;
         }
 
         await using var redLock = await Roblox.Services.Cache.redLock.CreateLockAsync(redlockKey, TimeSpan.FromMinutes(5));
@@ -191,21 +296,21 @@ public class Signup : RobloxPageModel
             return new PageResult();
         }
 
-        var usernameValid = await services.users.IsUsernameValid(username);
+        var usernameValid = await services.users.IsUsernameValid(username!);
         if (!usernameValid)
         {
-            errorMessage = "Invalid Username. It must start and end with an alpha-numeric character, be between 3 and 21 characters, and contain at most one special character (space, period, or underscore). There are also some words that cannot be used in usernames.";
+            errorMessage = "Username must be 3-20 characters and may contain only letters, numbers, underscores, and at most one internal space. Hyphens, slashes, periods, and other symbols are not allowed.";
             return Page();
         }
 
-        var nameAvailable = await services.users.IsNameAvailableForSignup(username);
+        var nameAvailable = await services.users.IsNameAvailableForSignup(username!);
         if (!nameAvailable)
         {
             errorMessage = "Username is already taken";
             return Page();
         }
 
-        var passwordValid = services.users.IsPasswordValid(password);
+        var passwordValid = services.users.IsPasswordValid(password!);
         if (!passwordValid)
         {
             errorMessage = "Password is too simple";
@@ -235,41 +340,42 @@ public class Signup : RobloxPageModel
         try
         {
             createdUser =
-                await services.users.CreateUser(username, password, Gender.Unknown);
+                await services.users.CreateUser(username!, password!, Gender.Unknown);
         }
-        catch (Exception)
+        catch (Exception e)
         {
+            Writer.Info(LogGroup.SignUp, "Account creation failed: {0}", e.ToString());
             await services.cooldown.ResetCooldown(signupFinalKey);
             throw;
         }
 
-        if (method == SignupMethod.Application)
+        if (method == SignupMethod.InviteUrl)
         {
-            // Application
-            await services.users.SetApplicationUserIdByJoinId(applicationId, createdUser.userId);
-            Roblox.Metrics.UserMetrics.ReportUserSignUpFromApplication();
-        }
-        else if (method == SignupMethod.InviteUrl)
-        {
-            // Invite
             await services.users.SetUserInviteId(createdUser.userId, inviteId);
             Roblox.Metrics.UserMetrics.ReportUserSignUpFromInvite();
         }
 
-        var sess = await services.users.CreateSession(createdUser.userId);
-        var sessionCookie = Roblox.Website.Middleware.SessionMiddleware.CreateJwt(new Middleware.JwtEntry()
-        {
-            sessionId = sess,
-            createdAt = DateTimeOffset.Now.ToUnixTimeSeconds(),
-        });
-        HttpContext.Response.Cookies.Append(Middleware.SessionMiddleware.CookieName, sessionCookie, new CookieOptions()
+        HttpContext.Response.Cookies.Delete(DiscordProofCookie, new CookieOptions
         {
             Secure = true,
-            Expires = DateTimeOffset.Now.Add(TimeSpan.FromDays(364)),
-            IsEssential = true,
+            HttpOnly = true,
             Path = "/",
-            SameSite = SameSiteMode.Lax,
+            SameSite = SameSiteMode.Lax
         });
-        return Redirect("/home");
+
+        // Create the initial backend session, then hand it to the frontend through
+        // a short-lived, protected, one-time ticket. The frontend redeems it through
+        // its same-origin API proxy so the HttpOnly cookie is set for the frontend host.
+        var sess = await services.users.CreateSession(createdUser.userId);
+        var ticket = new SignupHandoffTicket
+        {
+            SessionId = sess,
+            UserId = createdUser.userId,
+            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(2).ToUnixTimeSeconds(),
+        };
+        var handoffToken = _signupHandoffProtector.Protect(JsonSerializer.Serialize(ticket));
+        var completionUrl = GetFrontendPublicUrl() + "/auth/signup-complete#ticket=" +
+                            Uri.EscapeDataString(handoffToken);
+        return Redirect(completionUrl);
     }
 }

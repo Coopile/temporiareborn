@@ -567,6 +567,16 @@ public class AvatarService : ServiceBase, IService
         // We have to call render library now.
         // Set image urls to null:
         await UpdateUserAvatarImages(userId, null, null);
+        // This Render deployment intentionally uses placeholder avatar images.
+        // Do not attempt to launch the legacy RCCService process when its executable
+        // is not installed in the backend image.
+        if (string.IsNullOrWhiteSpace(RenderingHandler.RccServicePath) ||
+            !File.Exists(Path.Combine(RenderingHandler.RccServicePath, "RCCService.exe")))
+        {
+            Console.WriteLine($"[AvatarPlaceholder] RCC rendering is disabled; skipped avatar thumbnail generation for user {userId}.");
+            return;
+        }
+
         // Create request
         var extendedAssetDetails = await assets.MultiGetInfoById(assetIds);
         // Sane timeout of 2 minutes. If a render takes longer than this, something's probably broken
