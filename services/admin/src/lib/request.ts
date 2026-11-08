@@ -19,14 +19,26 @@ client.interceptors.response.use(undefined, (e) => {
 			return client.request(e.config);
 		}
         if (typeof e.response.data === 'string') {
-            e.message = e.response.data;
-        }else if (typeof e.response.data === 'object') {
-            if (e.response.data.errors && e.response.data.errors.length) {
-                let msg = e.response.data.errors[0].message;
+            const message = e.response.data.trim();
+            if (message) e.message = message.slice(0, 1200);
+        } else if (e.response.data && typeof e.response.data === 'object') {
+            const body = e.response.data;
+            if (Array.isArray(body.errors) && body.errors.length) {
+                const first = body.errors[0];
+                const msg = first && (first.message || first.title || first.code);
                 if (msg === 'Unauthorized') {
                     e.message = 'You do not have the proper permissions to perform this action.';
-                }else{
-                    e.message = msg;
+                } else if (msg) {
+                    e.message = String(msg);
+                }
+            } else if (body.message || body.title || body.error) {
+                e.message = String(body.message || body.title || body.error);
+            } else {
+                try {
+                    const details = JSON.stringify(body);
+                    if (details && details !== '{}') e.message = details.slice(0, 1200);
+                } catch (_) {
+                    // Keep Axios' status message if the response cannot be formatted.
                 }
             }
         }

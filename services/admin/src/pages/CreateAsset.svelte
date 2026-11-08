@@ -12,7 +12,7 @@
 			errorMessage = "You must have the administrator permission to do this.";
 		}
 	});
-	let assetTypeId;
+	let assetTypeId = "";
 </script>
 
 <svelte:head>
@@ -38,6 +38,7 @@
 		<div class="col-6">
 			<label for="assettype">Type</label>
 			<select class="form-control" bind:value={assetTypeId}>
+				<option value="" disabled>Select an asset type</option>
 				{#await request.get("/asset/types") then data}
 					{#each Object.getOwnPropertyNames(data.data) as element}
 						{#if !isNaN(parseInt(element))}
@@ -108,12 +109,34 @@
 					if (disabled) {
 						return;
 					}
+					const name = document.getElementById("name").value.trim();
+					if (!name) {
+						errorMessage = "Enter a name for the item.";
+						return;
+					}
+					if (!assetTypeId) {
+						errorMessage = "Select an asset type.";
+						return;
+					}
+					const isPackage = assetTypeId === "32";
+					const uploadInput = document.getElementById("rbxm");
+					const uploadFile = uploadInput && uploadInput.files && uploadInput.files[0];
+					const packageAssetIdsInput = document.getElementById("assetIdsForPackage");
+					if (!isPackage && !uploadFile) {
+						errorMessage = "Choose an .RBXM file to upload.";
+						return;
+					}
+					if (isPackage && !packageAssetIdsInput.value.trim()) {
+						errorMessage = "Enter the asset IDs for the package.";
+						return;
+					}
 					let bodyFormData = new FormData();
-					bodyFormData.append("name", document.getElementById("name").value);
+					bodyFormData.append("name", name);
 					bodyFormData.append("description", document.getElementById("description").value);
 					bodyFormData.append("assetTypeId", assetTypeId);
 					bodyFormData.append("genre", document.getElementById("assetgenre").value);
-					bodyFormData.append("price", document.getElementById("price").value);
+					const price = document.getElementById("price").value.trim();
+					if (price !== "") bodyFormData.append("price", price);
 					let offsaleTime = document.getElementById("offsale-time").value;
 					if (offsaleTime) {
 						const v = dayjs(offsaleTime, "YYYY-MM-DD HH:MM:SS");
@@ -135,11 +158,11 @@
 						bodyFormData.append("maxCopies", maxCopies);
 					}
 					bodyFormData.append("isForSale", document.getElementById("is_for_sale").checked ? "true" : "false");
-					if (document.getElementById("rbxm")) {
-						bodyFormData.append("rbxm", document.getElementById("rbxm").files[0]);
+					if (uploadFile) {
+						bodyFormData.append("rbxm", uploadFile);
 					}
-					if (assetTypeId === "32") {
-						bodyFormData.append("packageAssetIds", document.getElementById('assetIdsForPackage').value);
+					if (isPackage) {
+						bodyFormData.append("packageAssetIds", packageAssetIdsInput.value.trim());
 					}
 					disabled = true;
 					request
