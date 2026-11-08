@@ -10,7 +10,7 @@ const useNavSideBarStyles = createUseStyles({
     left: 0,
     zIndex: 1020,
     height: p => "calc(100vh - " + p.top + "px)",
-    maxHeight: p => "calc(100dvh - " + p.top + "px"),
+    maxHeight: p => "calc(100dvh - " + p.top + "px)",
     width: "168px",
     maxWidth: "calc(100vw - 16px)",
     transform: "translateX(0)",
