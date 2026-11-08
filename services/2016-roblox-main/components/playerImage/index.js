@@ -4,6 +4,8 @@ import { getBaseUrl } from "../../lib/request";
 import { reportImageFail } from "../../services/metrics";
 import thumbnailStore from "../../stores/thumbnailStore";
 
+const PLACEHOLDER_IMAGE = "/img/empty.png";
+
 const useStyles = createUseStyles({
   image: {
     maxWidth: '400px',
@@ -19,7 +21,7 @@ const PlayerImage = (props) => {
   const size = props.size || 420;
   const [retryCount, setRetryCount] = useState(0);
   const thumbs = thumbnailStore.useContainer();
-  const [image, setImage] = useState(props.url ? props.url : thumbs.getUserThumbnail(props.id, '420x420'));
+  const [image, setImage] = useState(props.url || thumbs.getUserThumbnail(props.id, '420x420') || PLACEHOLDER_IMAGE);
 
   useEffect(() => {
     if (props.url) {
@@ -27,7 +29,7 @@ const PlayerImage = (props) => {
       return
     }
     setRetryCount(0);
-    setImage(thumbs.getUserThumbnail(props.id, '420x420'));
+    setImage(thumbs.getUserThumbnail(props.id, '420x420') || PLACEHOLDER_IMAGE);
   }, [props]);
 
   useEffect(() => {
@@ -38,14 +40,14 @@ const PlayerImage = (props) => {
   }, [thumbs.thumbnails]);
 
   return <img className={s.image} src={image} alt={props.name} onError={(e) => {
-    if (retryCount >= 3) return;
+    if (image === PLACEHOLDER_IMAGE || retryCount >= 3) return;
     reportImageFail({
       errorEvent: e,
       type: 'playerHeadshot',
       src: image,
     })
     setRetryCount(retryCount + 1);
-    setImage('/img/placeholder.png')
+    setImage(PLACEHOLDER_IMAGE)
   }} />
 }
 
