@@ -17,7 +17,6 @@ namespace Roblox.Website.Pages.Auth;
 public class Login : RobloxPageModel
 {
     private const string BadUsernameOrPasswordMessage = "Incorrect username or password. Please try again";
-    private const string AccountNotFoundMessage = "Account not found! Try again.";
     private const string BadCaptchaMessage = "Your captcha could not be verified. Please try again.";
     private const string EmptyUsernameMessage = "Empty username";
     private const string EmptyPasswordMessage = "Empty password";
@@ -101,8 +100,6 @@ public class Login : RobloxPageModel
             return new PageResult();
         }
 
-        username = username.Trim();
-
         if (string.IsNullOrEmpty(password) || password.Length < 3)
         {
             errorMessage = EmptyPasswordMessage;
@@ -157,7 +154,7 @@ public class Login : RobloxPageModel
         if (userId == 0)
         {
             await PreventTimingExploits(timer);
-            errorMessage = AccountNotFoundMessage;
+            errorMessage = BadUsernameOrPasswordMessage;
             Metrics.UserMetrics.ReportUserLoginAttempt(false);
             return new PageResult();
         }
