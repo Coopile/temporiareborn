@@ -40,7 +40,7 @@ public class AuthenticationControllerV2 : ControllerBase
     }
 
     [HttpPost("signup/handoff/redeem")]
-    public async Task RedeemSignupHandoff([Required, FromBody] SignupHandoffRedeemRequest request)
+    public async Task<IActionResult> RedeemSignupHandoff([Required, FromBody] SignupHandoffRedeemRequest request)
     {
         SignupHandoffTicket? ticket;
         try
@@ -105,7 +105,7 @@ public class AuthenticationControllerV2 : ControllerBase
             SameSite = SameSiteMode.Lax,
         });
 
-        Response.StatusCode = StatusCodes.Status204NoContent;
+        return Ok(new { success = true });
     }
 
     [HttpGet("metadata")]
