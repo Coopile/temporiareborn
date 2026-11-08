@@ -52,16 +52,22 @@ module.exports = {
     ];
   },
   async rewrites() {
-    // The legacy admin panel is hosted by the .NET backend, not by Next.js.
-    // Proxy its document, assets, and API through the frontend origin so the
-    // browser keeps using the same session cookies as the rest of Temporia.
-    return [
-      { source: '/internal/create-place', destination: `${backendUrl}/internal/create-place` },
-      { source: '/internal/place-update', destination: `${backendUrl}/internal/place-update` },
-      { source: '/admin', destination: `${backendUrl}/admin/` },
-      { source: '/admin/:path*', destination: `${backendUrl}/admin/:path*` },
-      { source: '/admin-api', destination: `${backendUrl}/admin-api` },
-      { source: '/admin-api/:path*', destination: `${backendUrl}/admin-api/:path*` },
-    ];
+    // These Razor pages live on the .NET backend. Run these rewrites before
+    // filesystem route resolution so the Next.js 404 page cannot intercept them.
+    // Keeping the frontend URL preserves the browser's Temporia session cookies.
+    return {
+      beforeFiles: [
+        { source: '/internal/create-place', destination: `${backendUrl}/internal/create-place` },
+        { source: '/internal/place-update', destination: `${backendUrl}/internal/place-update` },
+      ],
+      afterFiles: [
+        // The legacy admin panel is also hosted by the .NET backend.
+        { source: '/admin', destination: `${backendUrl}/admin/` },
+        { source: '/admin/:path*', destination: `${backendUrl}/admin/:path*` },
+        { source: '/admin-api', destination: `${backendUrl}/admin-api` },
+        { source: '/admin-api/:path*', destination: `${backendUrl}/admin-api/:path*` },
+      ],
+      fallback: [],
+    };
   },
 };
