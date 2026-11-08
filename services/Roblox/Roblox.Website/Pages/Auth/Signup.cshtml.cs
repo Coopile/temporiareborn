@@ -124,9 +124,8 @@ public class Signup : RobloxPageModel
     {
         FeatureCheck();
         
-        // A signed-in user visiting signup is already authenticated.
-        if (userSession != null)
-            return new RedirectResult("/home");
+        // Keep /auth/signup directly accessible. A valid session should not
+        // make this URL bounce to /home; POST still prevents duplicate accounts.
 
         await SetupInvite();
 
