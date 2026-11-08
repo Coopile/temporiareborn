@@ -146,7 +146,7 @@ public class Application : RobloxPageModel
             Writer.Info(LogGroup.AbuseDetection, "Regen code");
             try
             {
-                verificationPhrase = await apps.ApplyVerificationPhrase(hashedIp, ApplicationService.GenerationContext.ApplicationCreation);
+                verificationPhrase = await apps.ApplyVerificationPhrase(hashedIp, ApplicationService.GenerationContext.ApplicationCreation, forceGenerateNew: true);
             }
             catch (TooManyRequestsException)
             {
