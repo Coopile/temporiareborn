@@ -21,8 +21,47 @@ IConfiguration configuration = new ConfigurationBuilder()
 
 var builder = WebApplication.CreateBuilder(args);
 
-// DB and distributed cache
-Roblox.Services.Database.Configure(configuration.GetSection("Postgres").Value);
+// DB and distributed cache. Render's linked Postgres resource commonly exposes
+// DATABASE_URL as a postgres:// or postgresql:// URI. Keep the legacy Postgres
+// setting supported for existing deployments.
+var databaseConnectionString = configuration["DATABASE_URL"];
+if (string.IsNullOrWhiteSpace(databaseConnectionString) ||
+    databaseConnectionString.Equals("SET_IN_RENDER_ENVIRONMENT", StringComparison.OrdinalIgnoreCase))
+{
+    databaseConnectionString = configuration.GetSection("Postgres").Value;
+}
+
+if (string.IsNullOrWhiteSpace(databaseConnectionString) ||
+    databaseConnectionString.Equals("SET_IN_RENDER_ENVIRONMENT", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("Postgres is not configured. Link the Temporia Postgres database to this backend service as DATABASE_URL, or set the legacy Postgres connection string.");
+}
+
+if (Uri.TryCreate(databaseConnectionString, UriKind.Absolute, out var databaseUri) &&
+    (databaseUri.Scheme.Equals("postgres", StringComparison.OrdinalIgnoreCase) ||
+     databaseUri.Scheme.Equals("postgresql", StringComparison.OrdinalIgnoreCase)))
+{
+    var credentials = databaseUri.UserInfo.Split(':', 2);
+    var databaseName = Uri.UnescapeDataString(databaseUri.AbsolutePath.Trim('/'));
+    if (credentials.Length != 2 || string.IsNullOrWhiteSpace(databaseUri.Host) ||
+        string.IsNullOrWhiteSpace(databaseName) || string.IsNullOrWhiteSpace(credentials[0]))
+    {
+        throw new InvalidOperationException("DATABASE_URL must include a PostgreSQL host, database name, username, and password.");
+    }
+
+    var connectionBuilder = new Npgsql.NpgsqlConnectionStringBuilder
+    {
+        Host = databaseUri.Host,
+        Port = databaseUri.IsDefaultPort ? 5432 : databaseUri.Port,
+        Database = databaseName,
+        Username = Uri.UnescapeDataString(credentials[0]),
+        Password = Uri.UnescapeDataString(credentials[1]),
+        SslMode = databaseUri.IsLoopback ? Npgsql.SslMode.Prefer : Npgsql.SslMode.Require,
+    };
+    databaseConnectionString = connectionBuilder.ConnectionString;
+}
+
+Roblox.Services.Database.Configure(databaseConnectionString);
 
 // Render commonly exposes Key Value connection details as REDIS_URL.
 // Keep the existing Redis setting compatible with prior deployments as a fallback.
