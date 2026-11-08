@@ -2,10 +2,15 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Roblox.Website.Pages.Internal;
 
-// Kept as a compatibility endpoint for old bookmarks. The application
-// approval flow has been retired; existing users simply return to the site.
+// Compatibility endpoint for old bookmarks and older Razor markup.
+// The application approval flow is retired; requests return to the site.
 public class MigrateToApplication : RobloxPageModel
 {
+    // Retained for compatibility with any build still carrying the old view.
+    public string? alert { get; set; }
+    public string? errorMessage { get; set; }
+    public string? successMessage { get; set; }
+
     public IActionResult OnGet() => Redirect("/home");
 
     public IActionResult OnPost() => Redirect("/home");
