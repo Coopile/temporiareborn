@@ -11,6 +11,7 @@ using Roblox.Models.Users;
 using Roblox.Services;
 using Roblox.Services.Exceptions;
 using Roblox.Website.Controllers;
+using Roblox.Website.Filters;
 using Roblox.Website.Lib;
 using ServiceProvider = Roblox.Services.ServiceProvider;
 
