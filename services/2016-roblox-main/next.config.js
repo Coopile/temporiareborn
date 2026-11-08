@@ -31,4 +31,15 @@ module.exports = {
       { source: '/groups/:id/:name', destination: '/My/Groups.aspx?gid=:id', permanent: false },
     ];
   },
+  async rewrites() {
+    // The legacy admin panel is hosted by the .NET backend, not by Next.js.
+    // Proxy its document, assets, and API through the frontend origin so the
+    // browser keeps using the same session cookies as the rest of Temporia.
+    return [
+      { source: '/admin', destination: `${backendUrl}/admin/` },
+      { source: '/admin/:path*', destination: `${backendUrl}/admin/:path*` },
+      { source: '/admin-api', destination: `${backendUrl}/admin-api` },
+      { source: '/admin-api/:path*', destination: `${backendUrl}/admin-api/:path*` },
+    ];
+  },
 };
