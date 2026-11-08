@@ -56,6 +56,8 @@ module.exports = {
     // Proxy its document, assets, and API through the frontend origin so the
     // browser keeps using the same session cookies as the rest of Temporia.
     return [
+      { source: '/internal/create-place', destination: `${backendUrl}/internal/create-place` },
+      { source: '/internal/place-update', destination: `${backendUrl}/internal/place-update` },
       { source: '/admin', destination: `${backendUrl}/admin/` },
       { source: '/admin/:path*', destination: `${backendUrl}/admin/:path*` },
       { source: '/admin-api', destination: `${backendUrl}/admin-api` },
