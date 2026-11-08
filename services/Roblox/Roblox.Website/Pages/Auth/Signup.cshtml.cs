@@ -28,11 +28,13 @@ public class Signup : RobloxPageModel
 {
     private const string DiscordProofCookie = "temporia_discord_verified";
     private readonly IDataProtector _discordProtector;
+    private readonly IDataProtector _signupHandoffProtector;
     private readonly IConfiguration _configuration;
 
     public Signup(IDataProtectionProvider dataProtectionProvider, IConfiguration configuration)
     {
         _discordProtector = dataProtectionProvider.CreateProtector("Temporia.Discord.Signup.v1");
+        _signupHandoffProtector = dataProtectionProvider.CreateProtector("Temporia.Signup.Handoff.v1");
         _configuration = configuration;
     }
 
@@ -52,6 +54,33 @@ public class Signup : RobloxPageModel
         public string Id { get; set; } = "";
         public string Username { get; set; } = "";
         public long ExpiresAt { get; set; }
+    }
+
+    private sealed class SignupHandoffTicket
+    {
+        public string SessionId { get; set; } = "";
+        public long UserId { get; set; }
+        public long ExpiresAt { get; set; }
+    }
+
+    private string GetFrontendPublicUrl()
+    {
+        var configured = _configuration["FRONTEND_PUBLIC_URL"];
+        var value = string.IsNullOrWhiteSpace(configured)
+            ? "https://temporia-frontend.onrender.com"
+            : configured.Trim();
+
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)) ||
+            string.IsNullOrWhiteSpace(uri.Host) ||
+            !string.IsNullOrEmpty(uri.UserInfo) ||
+            !string.IsNullOrEmpty(uri.Query) ||
+            !string.IsNullOrEmpty(uri.Fragment))
+        {
+            return "https://temporia-frontend.onrender.com";
+        }
+
+        return uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
     }
 
     private DiscordSignupProof? ReadDiscordProof()
@@ -163,7 +192,7 @@ public class Signup : RobloxPageModel
     {
         // A signed-in user is already registered; don't create a duplicate account.
         if (userSession != null)
-            return new RedirectResult("/home");
+            return Redirect(GetFrontendPublicUrl() + "/");
 
         await SetupInvite();
 
@@ -333,21 +362,19 @@ public class Signup : RobloxPageModel
             SameSite = SameSiteMode.Lax
         });
 
+        // Create the initial backend session, then hand it to the frontend through
+        // a short-lived, protected, one-time ticket. The frontend redeems it through
+        // its same-origin API proxy so the HttpOnly cookie is set for the frontend host.
         var sess = await services.users.CreateSession(createdUser.userId);
-        var sessionCookie = Roblox.Website.Middleware.SessionMiddleware.CreateJwt(new Middleware.JwtEntry()
+        var ticket = new SignupHandoffTicket
         {
-            sessionId = sess,
-            createdAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-        });
-        HttpContext.Response.Cookies.Append(Middleware.SessionMiddleware.CookieName, sessionCookie, new CookieOptions()
-        {
-            Secure = true,
-            HttpOnly = true,
-            Expires = DateTimeOffset.UtcNow.Add(TimeSpan.FromDays(364)),
-            IsEssential = true,
-            Path = "/",
-            SameSite = SameSiteMode.Lax,
-        });
-        return Redirect("/home");
+            SessionId = sess,
+            UserId = createdUser.userId,
+            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(2).ToUnixTimeSeconds(),
+        };
+        var handoffToken = _signupHandoffProtector.Protect(JsonSerializer.Serialize(ticket));
+        var completionUrl = GetFrontendPublicUrl() + "/auth/signup-complete#ticket=" +
+                            Uri.EscapeDataString(handoffToken);
+        return Redirect(completionUrl);
     }
 }
