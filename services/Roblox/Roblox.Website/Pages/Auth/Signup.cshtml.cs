@@ -58,6 +58,7 @@ public class Signup : RobloxPageModel
 
     private sealed class SignupHandoffTicket
     {
+        public SignupHandoffTicket() { }
         public string SessionId { get; set; } = "";
         public long UserId { get; set; }
         public long ExpiresAt { get; set; }
