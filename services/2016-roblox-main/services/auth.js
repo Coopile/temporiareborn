@@ -9,6 +9,12 @@ export const login = ({ username, password }) => {
   });
 }
 
+export const redeemSignupHandoff = (token) => {
+  return request('POST', getFullUrl('auth', '/v2/signup/handoff/redeem'), {
+    token,
+  });
+}
+
 export const logout = () => {
   return request('POST', getFullUrl('auth', '/v2/logout'), {});
 }
