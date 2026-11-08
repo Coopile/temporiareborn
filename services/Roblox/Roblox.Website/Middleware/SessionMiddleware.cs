@@ -11,7 +11,6 @@ using Roblox.Models.Users;
 using Roblox.Services;
 using Roblox.Services.Exceptions;
 using Roblox.Website.Controllers;
-using Roblox.Website.Filters;
 using Roblox.Website.Lib;
 using ServiceProvider = Roblox.Services.ServiceProvider;
 
@@ -128,19 +127,7 @@ public class SessionMiddleware
                             return;
                         }
                     }
-                    // Check if user filled out new app
-                    var appStatus = await users.IsUserApproved(userInfo.userId);
-                    if (!appStatus && !userInfo.isAdmin && !userInfo.isModerator && !StaffFilter.IsOwner(userInfo.userId))
-                    {
-                        if (!currentPath.StartsWith("/auth/"))
-                        {
-                            authTimer.Stop();
-                            ctx.Response.StatusCode = 302;
-                            ctx.Response.Headers.Add("location", "/auth/application");
-                            return;
-                        }
-                    }
-
+                    // Discord verification is required at signup. No post-signup application gate.
                     // robux increment
                     if (!currentPath.StartsWith("/thumbs/") && !currentPath.StartsWith("/images/"))
                     {
