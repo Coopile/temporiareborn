@@ -65,11 +65,20 @@ const LoginArea = () => {
             window.location.assign("/home");
         } catch (error) {
             const apiMessage = error?.response?.data?.errors?.[0]?.message;
-            const message = apiMessage ||
-                (error?.response?.status === 503
-                    ? "Login is temporarily unavailable. Please try again later."
-                    : error?.message) ||
-                "Unable to sign in. Check your connection and try again.";
+            const normalizedApiMessage = typeof apiMessage === "string"
+                ? apiMessage.trim().toLowerCase()
+                : "";
+            const accountNotFound =
+                normalizedApiMessage.includes("no account exists with that username") ||
+                normalizedApiMessage.includes("account not found");
+
+            const message = accountNotFound
+                ? "Account not found! Try again."
+                : apiMessage ||
+                    (error?.response?.status === 503
+                        ? "Login is temporarily unavailable. Please try again later."
+                        : error?.message) ||
+                    "Unable to sign in. Check your connection and try again.";
             setFeedback(message);
         } finally {
             setLocked(false);
