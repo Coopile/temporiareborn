@@ -31,6 +31,26 @@ module.exports = {
       { source: '/groups/:id/:name', destination: '/My/Groups.aspx?gid=:id', permanent: false },
     ];
   },
+  async headers() {
+    // This WebPlayer build uses shared WebAssembly memory and worker threads.
+    // Scope cross-origin isolation to the player routes, not the whole website.
+    return [
+      {
+        source: '/play/:path*',
+        headers: [
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+          { key: 'Cross-Origin-Embedder-Policy', value: 'require-corp' },
+        ],
+      },
+      {
+        source: '/webplayer/:path*',
+        headers: [
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+          { key: 'Cross-Origin-Embedder-Policy', value: 'require-corp' },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     // The legacy admin panel is hosted by the .NET backend, not by Next.js.
     // Proxy its document, assets, and API through the frontend origin so the
