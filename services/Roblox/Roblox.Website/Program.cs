@@ -49,6 +49,31 @@ if (Uri.TryCreate(databaseConnectionString, UriKind.Absolute, out var databaseUr
         throw new InvalidOperationException("DATABASE_URL must include a PostgreSQL host, database name, username, and password.");
     }
 
+    // Render's internal database URL has no sslmode parameter and does not
+    // require TLS. Its optional internal TLS certificates are self-signed.
+    // Render's external URL includes sslmode=require; preserve that and
+    // explicitly trust the certificate as required by Npgsql 6.
+    var requestedSslMode = databaseUri.Query
+        .TrimStart('?')
+        .Split('&', StringSplitOptions.RemoveEmptyEntries)
+        .Select(parameter => parameter.Split('=', 2))
+        .Where(parts => parts.Length == 2 &&
+            Uri.UnescapeDataString(parts[0]).Equals("sslmode", StringComparison.OrdinalIgnoreCase))
+        .Select(parts => Uri.UnescapeDataString(parts[1]))
+        .FirstOrDefault();
+
+    var sslMode = requestedSslMode?.ToLowerInvariant() switch
+    {
+        "disable" => Npgsql.SslMode.Disable,
+        "allow" => Npgsql.SslMode.Allow,
+        "prefer" => Npgsql.SslMode.Prefer,
+        "require" => Npgsql.SslMode.Require,
+        "verify-ca" => Npgsql.SslMode.VerifyCA,
+        "verify-full" => Npgsql.SslMode.VerifyFull,
+        null or "" => databaseUri.IsLoopback ? Npgsql.SslMode.Prefer : Npgsql.SslMode.Disable,
+        _ => throw new InvalidOperationException("DATABASE_URL contains an unsupported sslmode value."),
+    };
+
     var connectionBuilder = new Npgsql.NpgsqlConnectionStringBuilder
     {
         Host = databaseUri.Host,
@@ -56,7 +81,8 @@ if (Uri.TryCreate(databaseConnectionString, UriKind.Absolute, out var databaseUr
         Database = databaseName,
         Username = Uri.UnescapeDataString(credentials[0]),
         Password = Uri.UnescapeDataString(credentials[1]),
-        SslMode = databaseUri.IsLoopback ? Npgsql.SslMode.Prefer : Npgsql.SslMode.Require,
+        SslMode = sslMode,
+        TrustServerCertificate = sslMode == Npgsql.SslMode.Require,
     };
     databaseConnectionString = connectionBuilder.ConnectionString;
 }
