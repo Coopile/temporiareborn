@@ -1,4 +1,12 @@
 # syntax=docker/dockerfile:1.7
+# Build the local RBXL/RBXM asset validator used by the website when users upload items.
+FROM golang:1.23-bookworm AS asset-validator-build
+WORKDIR /validator
+COPY services/AssetValidationServiceV2/go.mod services/AssetValidationServiceV2/go.sum ./
+RUN go mod download
+COPY services/AssetValidationServiceV2/ ./
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -o /out/AssetValidationV2 .
+
 # ECSR / Temporia .NET backend for Render.
 # Build context must be the repository root.
 
@@ -24,6 +32,7 @@ ENV DOTNET_RUNNING_IN_CONTAINER=true
 ENV DOTNET_ROLL_FORWARD=Major
 
 COPY --from=build /app/publish/ ./
+COPY --from=asset-validator-build /out/AssetValidationV2 /app/AssetValidationV2
 
 # Generate appsettings.json inside the container.
 RUN <<'EOF_CONFIG'
@@ -116,4 +125,22 @@ ENV Directories__RCCService=/app/data/rcc-service/
 
 EXPOSE 10000
 
-ENTRYPOINT ["/bin/sh", "-c", "mkdir -p /var/data/storage/asset /var/data/thumbnails /var/data/group-icons /app/data/public/images/thumbnails /app/data/public/images/groups /app/data/economy-chat /app/data/rcc-service && exec dotnet Roblox.Website.dll"]
+# Start the private validator on localhost:4300 before the website starts.
+RUN <<'EOF_ENTRYPOINT'
+cat > /app/entrypoint.sh <<'SH'
+#!/bin/sh
+set -e
+mkdir -p /var/data/storage/asset /var/data/thumbnails /var/data/group-icons /app/data/public/images/thumbnails /app/data/public/images/groups /app/data/economy-chat /app/data/rcc-service
+/app/AssetValidationV2 >/tmp/asset-validation.log 2>&1 &
+validator_pid=$!
+sleep 1
+if ! kill -0 "$validator_pid" 2>/dev/null; then
+  cat /tmp/asset-validation.log
+  exit 1
+fi
+exec dotnet Roblox.Website.dll
+SH
+chmod +x /app/entrypoint.sh
+EOF_ENTRYPOINT
+
+ENTRYPOINT ["/app/entrypoint.sh"]
