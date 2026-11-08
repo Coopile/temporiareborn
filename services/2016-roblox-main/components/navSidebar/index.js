@@ -6,11 +6,11 @@ import LinkEntry from "./components/linkEntry";
 const useNavSideBarStyles = createUseStyles({
   container: {
     position: "fixed",
-    top: 0,
+    top: p => p.top + "px",
     left: 0,
     zIndex: 1020,
-    height: "100vh",
-    maxHeight: "100dvh",
+    height: p => "calc(100vh - " + p.top + "px)",
+    maxHeight: p => "calc(100dvh - " + p.top + "px"),
     width: "168px",
     maxWidth: "calc(100vw - 16px)",
     transform: "translateX(0)",
@@ -30,7 +30,7 @@ const useNavSideBarStyles = createUseStyles({
     overflowY: "auto",
     overscrollBehavior: "contain",
     background: "#f6f9f6",
-    padding: p => p.top + "px 10px 20px 3px",
+    padding: "0 10px 20px 3px",
     borderRight: "1px solid #cfd9cd",
   },
   username: {
@@ -84,26 +84,17 @@ const NavSideBar = props => {
   const s = useNavSideBarStyles({ top });
 
   useEffect(() => {
-    const previousPaddingLeft = document.body.style.paddingLeft;
     const navbar = props.mainNavBarRef && props.mainNavBarRef.current;
+    if (!navbar) return undefined;
 
-    const updateLayout = () => {
-      const mobile = window.innerWidth <= 600;
-      document.body.style.paddingLeft = mobile ? "132px" : "168px";
-
-      if (navbar) {
-        const height = navbar.getBoundingClientRect().height;
-        setTop(height > 0 ? Math.ceil(height) : 54);
-      }
+    const updateTop = () => {
+      const height = navbar.getBoundingClientRect().height;
+      setTop(height > 0 ? Math.ceil(height) : 54);
     };
 
-    updateLayout();
-    window.addEventListener("resize", updateLayout);
-
-    return () => {
-      window.removeEventListener("resize", updateLayout);
-      document.body.style.paddingLeft = previousPaddingLeft;
-    };
+    updateTop();
+    window.addEventListener("resize", updateTop);
+    return () => window.removeEventListener("resize", updateTop);
   }, [props.mainNavBarRef]);
 
   if (!authStore.isAuthenticated) return null;
