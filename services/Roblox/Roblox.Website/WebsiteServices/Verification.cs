@@ -103,7 +103,7 @@ public class ApplicationWebsiteService : WebsiteService
 
                     if (!AppSocialMedia.IsVerificationPhraseInString(verificationPhrase, userDesc.description))
                     {
-                        throw new UnableToFindVerificationPhraseException("Could not find verification phrase in your Roblox about me section. If you recently updated your \"about\" section, you may have to wait a few minutes and try again.");
+                        throw new UnableToFindVerificationPhraseException("Could not find the complete verification phrase in the public Roblox About text. Copy the entire phrase shown on this page into your Roblox profile's About section (not your display name or status), save it, wait a few minutes, and retry. Line breaks or punctuation around the phrase are okay.");
                     }
 #endif
                     verifiedUrl = socialData.url;
