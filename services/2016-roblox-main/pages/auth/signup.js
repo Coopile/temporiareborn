@@ -1,7 +1,7 @@
 import React from 'react';
 
 export async function getServerSideProps({ query = {} }) {
-  const backend = (process.env.BACKEND_URL || process.env.TEMPORIA_BACKEND_URL || '').trim().replace(/\\/+$/, '');
+  const backend = (process.env.BACKEND_URL || process.env.TEMPORIA_BACKEND_URL || '').trim().replace(/\/+$/, '');
   if (backend) {
     try {
       const target = new URL('/auth/signup', backend);
