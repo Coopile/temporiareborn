@@ -233,9 +233,17 @@ public class RobloxApi
     public async Task<UsersResponseV1> GetUserInfo(long userId)
     {
         using var cancel = new CancellationTokenSource();
-        cancel.CancelAfter(TimeSpan.FromSeconds(5));
+        cancel.CancelAfter(TimeSpan.FromSeconds(8));
 
-        var result = await _client.GetAsync("https://users.roblox.com/v1/users/" + userId, cancel.Token);
+        // Roblox profile descriptions can be cached at the edge. Verification
+        // must read the current public About text after the user edits it.
+        var url = "https://users.roblox.com/v1/users/" + userId +
+                  "?temporiaVerificationCheck=" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.TryAddWithoutValidation("Cache-Control", "no-cache, no-store");
+        request.Headers.TryAddWithoutValidation("Pragma", "no-cache");
+
+        using var result = await _client.SendAsync(request, cancel.Token);
         if (!result.IsSuccessStatusCode)
         {
             throw new Exception("Unexpected response from Roblox: " + result.StatusCode);
