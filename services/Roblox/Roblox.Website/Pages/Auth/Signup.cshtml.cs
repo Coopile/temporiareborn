@@ -21,8 +21,7 @@ namespace Roblox.Website.Pages.Auth;
 public enum SignupMethod
 {
     Public = 0,
-    Application = 1,
-    InviteUrl
+    InviteUrl = 1
 }
 
 public class Signup : RobloxPageModel
@@ -87,8 +86,6 @@ public class Signup : RobloxPageModel
     [BindProperty]
     public string? password { get; set; }
     [BindProperty(SupportsGet = true)]
-    public string? applicationId { get; set; }
-    [BindProperty(SupportsGet = true)]
     public string? inviteId { get; set; }
     public UserInviteEntry? invite { get; set; }
     public string? inviterUsername { get; set; }
@@ -127,20 +124,9 @@ public class Signup : RobloxPageModel
     {
         FeatureCheck();
         
-        // Signed-in users visiting the public signup URL should return to the site root.
-        // Use an absolute-root redirect so the browser cannot resolve it under /auth/.
-        if (userSession != null && string.IsNullOrEmpty(applicationId) && string.IsNullOrEmpty(inviteId))
-        {
-            return new RedirectResult("/");
-        }
-
-        if (userSession != null && applicationId is {Length: <= 128 and > 1})
-        {
-            var alreadyApproved = await services.users.IsUserApproved(userSession.userId);
-            if (!alreadyApproved)
-                await services.users.SetApplicationUserIdByJoinId(applicationId, userSession.userId);
-            return new RedirectResult("/");
-        }
+        // A signed-in user visiting signup is already authenticated.
+        if (userSession != null)
+            return new RedirectResult("/home");
 
         await SetupInvite();
 
@@ -172,18 +158,15 @@ public class Signup : RobloxPageModel
         return Guid.TryParse(guid, out _);
     }
 
-    private const string InvalidIdMessage = "Invalid application or invite ID. Please confirm the URL was copy and pasted correctly, then try again.";
-    private const string ExpiredApplicationMessage = "For security reasons, this application has been expired. Please create a new application and try again.";
+    private const string InvalidIdMessage = "Invalid invite ID. Please confirm the URL was copied correctly, then try again.";
     
     public async Task<IActionResult> OnPost()
     {
-        // Public registration is allowed; application and invite links retain their existing checks.
-        await SetupInvite();
-
-        if (userSession != null && string.IsNullOrEmpty(applicationId) && string.IsNullOrEmpty(inviteId))
-        {
+        // A signed-in user is already registered; don't create a duplicate account.
+        if (userSession != null)
             return new RedirectResult("/home");
-        }
+
+        await SetupInvite();
 
         try
         {
@@ -239,30 +222,7 @@ public class Signup : RobloxPageModel
 
         var redlockKey = "";
         SignupMethod method = SignupMethod.Public;
-        if (applicationId != null)
-        {
-            Writer.Info(LogGroup.SignUp, "Sign up has application id");
-            FeatureFlags.FeatureCheck(FeatureFlag.ApplicationsEnabled);
-            method = SignupMethod.Application;
-            // validate id
-            if (!IsGuidValid(applicationId))
-            {
-                Writer.Info(LogGroup.SignUp, "Invalid application guid");
-                errorMessage = InvalidIdMessage;
-                return new PageResult();
-            }
-            // validate app
-            var redeemable = await services.users.CanRedeemApplication(applicationId);
-            if (redeemable != ApplicationRedemptionFailureReason.Ok)
-            {
-                Writer.Info(LogGroup.SignUp, "Cannot redeem app: {0}", redeemable);
-                errorMessage = redeemable == ApplicationRedemptionFailureReason.Expired ? ExpiredApplicationMessage : InvalidIdMessage;
-                return new PageResult();
-            }
-
-            redlockKey = "SignUpWithApplicationId:v1:" + applicationId;
-        }
-        else if (inviteId != null)
+        if (inviteId != null)
         {
             Writer.Info(LogGroup.SignUp, "Sign up with invite id");
             FeatureFlags.FeatureCheck(FeatureFlag.InvitesEnabled);
@@ -360,15 +320,8 @@ public class Signup : RobloxPageModel
             throw;
         }
 
-        if (method == SignupMethod.Application)
+        if (method == SignupMethod.InviteUrl)
         {
-            // Application
-            await services.users.SetApplicationUserIdByJoinId(applicationId, createdUser.userId);
-            Roblox.Metrics.UserMetrics.ReportUserSignUpFromApplication();
-        }
-        else if (method == SignupMethod.InviteUrl)
-        {
-            // Invite
             await services.users.SetUserInviteId(createdUser.userId, inviteId);
             Roblox.Metrics.UserMetrics.ReportUserSignUpFromInvite();
         }
@@ -385,13 +338,13 @@ public class Signup : RobloxPageModel
         var sessionCookie = Roblox.Website.Middleware.SessionMiddleware.CreateJwt(new Middleware.JwtEntry()
         {
             sessionId = sess,
-            createdAt = DateTimeOffset.Now.ToUnixTimeSeconds(),
+            createdAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
         });
         HttpContext.Response.Cookies.Append(Middleware.SessionMiddleware.CookieName, sessionCookie, new CookieOptions()
         {
             Secure = true,
             HttpOnly = true,
-            Expires = DateTimeOffset.Now.Add(TimeSpan.FromDays(364)),
+            Expires = DateTimeOffset.UtcNow.Add(TimeSpan.FromDays(364)),
             IsEssential = true,
             Path = "/",
             SameSite = SameSiteMode.Lax,
