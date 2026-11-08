@@ -1,15 +1,14 @@
 import React from 'react';
 
-export async function getServerSideProps({ query }) {
-  const backend = (process.env.BACKEND_URL || process.env.TEMPORIA_BACKEND_URL || '').trim().replace(/\/+$/, '');
+export async function getServerSideProps({ query = {} }) {
+  const backend = (process.env.BACKEND_URL || process.env.TEMPORIA_BACKEND_URL || '').trim().replace(/\\/+$/, '');
   if (backend) {
     try {
       const target = new URL('/auth/signup', backend);
-      ['applicationId', 'inviteId'].forEach((key) => {
-        if (typeof query[key] === 'string' && query[key].length <= 128) {
-          target.searchParams.set(key, query[key]);
-        }
-      });
+      // Invite links remain supported. Application IDs are no longer part of signup.
+      if (typeof query.inviteId === 'string' && query.inviteId.length > 0 && query.inviteId.length <= 128) {
+        target.searchParams.set('inviteId', query.inviteId);
+      }
       if (target.protocol === 'https:' || target.protocol === 'http:') {
         return { redirect: { destination: target.toString(), permanent: false } };
       }
@@ -27,8 +26,8 @@ export default function SignupBackendRequired() {
       <section className="copy">
         <div className="brand"><img src="/img/temporia-icon.svg" alt=""/>Temporia</div>
         <h1>Sign up and start having fun!</h1>
-        <p>The signup page is served by the Temporia .NET backend. Connect the backend service to finish opening registration.</p>
-        <p><strong>Render setting needed:</strong> On this frontend Web Service, add the environment variable <code>BACKEND_URL</code> with your backend's public Render URL.</p>
+        <p>The signup page is served by the Temporia backend. The backend service must be connected to open registration.</p>
+        <p><strong>Render setting needed:</strong> On this frontend Web Service, set <code>BACKEND_URL</code> to your backend's public Render URL.</p>
         <a href="/login">Back to Log In</a>
       </section>
       <aside className="art">
