@@ -6,6 +6,7 @@ import '../styles/temporia-theme.css';
 import '../styles/roblox/icons.css';
 import Navbar from '../components/navbar';
 import React, {useEffect} from 'react';
+import { createUseStyles } from 'react-jss';
 import Head from 'next/head';
 import Footer from '../components/footer';
 import NextNProgress from "nextjs-progressbar";
@@ -18,6 +19,22 @@ import GlobalAlert from '../components/globalAlert';
 import ThumbnailStore from '../stores/thumbnailStore';
 import getFlag from '../lib/getFlag';
 import Chat from "../components/chat";
+
+const useAuthenticatedContentStyles = createUseStyles({
+  content: {
+    marginLeft: p => p.authenticated ? "168px" : "0",
+    minWidth: 0,
+    "@media(max-width: 600px)": {
+      marginLeft: p => p.authenticated ? "132px" : "0",
+    },
+  },
+});
+
+const AuthenticatedContent = ({ children }) => {
+  const authStore = AuthenticationStore.useContainer();
+  const s = useAuthenticatedContentStyles({ authenticated: authStore.isAuthenticated });
+  return <div className={s.content}>{children}</div>;
+};
 
 function RobloxApp({ Component, pageProps }) {
   useEffect(() => {
@@ -43,15 +60,17 @@ function RobloxApp({ Component, pageProps }) {
           <Navbar/>
         </NavigationStore.Provider>
       </LoginModalStore.Provider>
-      <GlobalAlert />
-      <MainWrapper>
-        {getFlag('clientSideRenderingEnabled', false) ? <NextNProgress options={{showSpinner: false}} color='#278447' height={2} /> : null}
-        <ThumbnailStore.Provider>
-          <Component {...pageProps} />
-          <Chat />
-        </ThumbnailStore.Provider>
-      </MainWrapper>
-      <Footer/>
+      <AuthenticatedContent>
+        <GlobalAlert />
+        <MainWrapper>
+          {getFlag('clientSideRenderingEnabled', false) ? <NextNProgress options={{showSpinner: false}} color='#278447' height={2} /> : null}
+          <ThumbnailStore.Provider>
+            <Component {...pageProps} />
+            <Chat />
+          </ThumbnailStore.Provider>
+        </MainWrapper>
+        <Footer/>
+      </AuthenticatedContent>
     </AuthenticationStore.Provider>
   </div>
 }
