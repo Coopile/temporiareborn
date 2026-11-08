@@ -61,16 +61,53 @@ const CreateGroupPage = props => {
           <div className='col-12'>
             <div className={s.buttonWrapper}>
               <ActionButton disabled={locked} label='Purchase' onClick={() => {
-                setLocked(true);
+                if (locked) return;
                 setFeedback(null);
+
+                const name = nameRef.current?.value?.trim() || '';
+                const description = descRef.current?.value || '';
+                const iconInput = iconRef.current;
+                const iconFile = iconInput?.files?.[0];
+
+                if (!name) {
+                  setFeedback('Enter a group name.');
+                  return;
+                }
+                if (name.length > 50 || name.startsWith('%') || name.endsWith('%') ||
+                    name.startsWith(' ') || name.endsWith(' ') || !/[a-zA-Z0-9]/.test(name)) {
+                  setFeedback('Group names must be 1–50 characters and contain at least one letter or number. They cannot start or end with a space or %.');
+                  return;
+                }
+                if (description.length > 1000) {
+                  setFeedback('The group description cannot exceed 1,000 characters.');
+                  return;
+                }
+                if (!iconFile) {
+                  setFeedback('Choose an image for the group emblem.');
+                  return;
+                }
+                if (!iconFile.type || !iconFile.type.startsWith('image/')) {
+                  setFeedback('The group emblem must be an image file.');
+                  return;
+                }
+                if (iconFile.size > 2 * 1024 * 1024) {
+                  setFeedback('The group emblem must be 2 MB or smaller.');
+                  return;
+                }
+
+                setLocked(true);
                 createGroup({
-                  name: nameRef.current.value,
-                  description: descRef.current.value,
-                  iconElement: document.getElementById('upload-file'),
+                  name,
+                  description,
+                  iconElement: iconInput,
                 }).then(d => {
                   window.location.href = `/My/Groups.aspx?gid=${d.id}`;
                 }).catch(e => {
-                  setFeedback(e.response?.data?.errors[0]?.message || e.message);
+                  const data = e.response?.data;
+                  const apiMessage = Array.isArray(data?.errors) ? data.errors[0]?.message : null;
+                  setFeedback(apiMessage || data?.message || data?.detail || data?.title ||
+                    (typeof data === 'string' ? data : null) || e.message ||
+                    'Group creation failed. Please check the name, emblem, and Robux balance.');
                 }).finally(() => {
                   setLocked(false);
                 })
