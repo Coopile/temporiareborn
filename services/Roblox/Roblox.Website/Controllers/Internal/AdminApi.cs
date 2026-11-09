@@ -66,7 +66,7 @@ public class AdminApiController : ControllerBase
     private const string discordIdentityPanelScript = """
         (() => {
             const installAssetUploadHints = () => {
-                if (!/^\\/admin\\/asset\\/create\\/?$/.test(window.location.pathname)) return;
+                if (window.location.pathname !== "/admin/asset/create") return;
 
                 const typeSelect = document.getElementById("assettype");
                 const fileInput = document.getElementById("rbxm");
