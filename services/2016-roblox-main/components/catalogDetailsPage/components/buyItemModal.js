@@ -67,6 +67,7 @@ const ModalButtons = props => {
   const modalStore = CatalogDetailsPageModal.useContainer();
   const sellerDetails = modalStore.purchaseDetails;
   const store = CatalogDetailsPage.useContainer();
+  const authStore = AuthenticationStore.useContainer();
   const s = useButtonStyles();
 
   switch (modalStore.purchaseState) {
@@ -81,6 +82,11 @@ const ModalButtons = props => {
                 modalStore.setPurchaseState('PURCHASE_PENDING');
                 modalStore.purchaseItem().then(() => {
                   modalStore.setPurchaseState('PURCHASE_OK');
+                  if (typeof authStore.refreshBalances === "function") {
+                    authStore.refreshBalances().catch(error => {
+                      console.error("[economy] Purchase succeeded, but balance refresh failed", error);
+                    });
+                  }
                 }).catch(e => {
                   modalStore.setPurchaseState(e.state || 'PURCHASE_ERROR');
                 })
