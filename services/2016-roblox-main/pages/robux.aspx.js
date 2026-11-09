@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { createUseStyles } from "react-jss";
 import AuthenticationStore from "../stores/authentication";
 import MoneyPageStore from "../components/myMoney/stores/moneyPageStore";
@@ -18,6 +18,14 @@ const useStyles = createUseStyles({
 const RobuxPage = () => {
   const s = useStyles();
   const auth = AuthenticationStore.useContainer();
+
+  useEffect(() => {
+    if (auth.userId && typeof auth.refreshBalances === "function") {
+      auth.refreshBalances().catch(error => {
+        console.error("[economy] Could not refresh the Robux page balance", error);
+      });
+    }
+  }, [auth.userId, auth.refreshBalances]);
 
   return (
     <main className={s.page}>
