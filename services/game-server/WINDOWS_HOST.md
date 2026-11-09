@@ -40,20 +40,28 @@ The script validates the paths and local config, installs npm dependencies, buil
 
 ## 4. Connect Render to the PC host
 
-The backend has two distinct addresses to configure:
+The PC host needs three separate network paths:
 
-- The control endpoint (`ip`): an HTTPS-reachable hostname that forwards to the PC's local control port (example local port: `3188`). A named Cloudflare Tunnel can expose this HTTP control endpoint; configure it to forward to `http://localhost:3188`.
-- The game endpoint (`domain`): the public hostname or public IP that clients can use to reach the actual game network ports.
+- **Game-server control (HTTP):** the `ip` field in `game-servers.json` should use a secure hostname that forwards to the PC's local control port (example: `3188`). Configure a named Cloudflare Tunnel route to `http://localhost:3188`. The backend calls this as HTTPS on port 443.
+- **Rendering (WebSocket):** Render's `Render:BaseUrl` setting should be a secure WebSocket URL (for example, `wss://your-render-tunnel-hostname`) that forwards to the PC's local WebSocket port `3040`. This is a separate tunnel hostname/route from the HTTP control service. The WebSocket authenticates using the same `GameServerAuthorization` value as the PC host's `authorization`.
+- **Game traffic:** the `domain` field is the public hostname or public IP that clients can use to reach the actual game network ports.
 
-The checked-in `services/Roblox/Roblox.Website/game-servers.example.json` shows the expected shape. The production `game-servers.json` must contain your real control hostname and public game endpoint before the backend can discover the PC host.
+The checked-in `services/Roblox/Roblox.Website/game-servers.example.json` shows the expected control/game address shape. The production `game-servers.json` must contain your real control hostname and public game endpoint before the backend can discover the PC host.
 
-**Important:** an HTTP tunnel for port 3188 does not automatically expose the game network ports. The current backend allocates game ports 53640–53649. Those client game ports must be reachable from players through your network/router and Windows firewall (both TCP and UDP are listed here so the exact requirements can be confirmed against the client/network build). If your ISP uses CGNAT, ordinary router port-forwarding may not be possible; you would need a network host/tunnel that supports the required game traffic.
+**Important:** the HTTP and WebSocket tunnel routes do not automatically expose the game network ports. The current backend allocates game ports 53640–53649. Those client game ports must be reachable from players through your network/router and Windows firewall. Check the exact protocol requirements for the client/network build before choosing TCP or UDP forwarding. If your ISP uses CGNAT, ordinary router port-forwarding may not be possible; you would need a network host/tunnel that supports the required game traffic.
 
-Do not expose the PC's RCC SOAP port or the Node control port directly to the public internet without access controls. The Node control API checks the shared authorization header; keep the tunnel configuration private and use HTTPS from Render.
+Do not expose the PC's RCC SOAP port or the Node control port directly to the public internet. The Node control API checks the shared authorization header; keep the tunnel configuration private and use HTTPS/WSS from Render.
 
 ## 5. Deploy the backend configuration
 
-After the PC host is reachable and the real values are added to `services/Roblox/Roblox.Website/game-servers.json`, commit that configuration and deploy the backend on Render. No frontend change is required just to register the game host.
+After the PC host is reachable:
+
+1. Add the real control hostname and public game endpoint to `services/Roblox/Roblox.Website/game-servers.json`.
+2. Set Render's `Render:BaseUrl` to the PC rendering WebSocket URL (for example, `wss://your-render-tunnel-hostname`).
+3. Ensure the Render `GameServerAuthorization` value is the same one in the PC's local `config.json`.
+4. Commit the backend game-host configuration and deploy the backend on Render.
+
+No frontend change is required just to register the game host.
 
 ## Troubleshooting
 
