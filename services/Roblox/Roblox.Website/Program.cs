@@ -234,7 +234,8 @@ app.UseExceptionHandler("/error");
 var renderWebSocketUrl = configuration.GetSection("Render:BaseUrl").Value;
 var renderAuthorization = configuration.GetSection("GameServerAuthorization").Value;
 if (!string.IsNullOrWhiteSpace(renderWebSocketUrl) &&
-    !string.IsNullOrWhiteSpace(renderAuthorization))
+    !string.IsNullOrWhiteSpace(renderAuthorization) &&
+    !renderAuthorization.Equals("SET_IN_RENDER_ENVIRONMENT", StringComparison.OrdinalIgnoreCase))
 {
     CommandHandler.Configure(renderWebSocketUrl, renderAuthorization);
 }
