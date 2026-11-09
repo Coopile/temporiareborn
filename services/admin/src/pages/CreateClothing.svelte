@@ -80,14 +80,24 @@
 					if (disabled) {
 						return;
 					}
+					const name = document.getElementById("name").value.trim();
+					const textureFile = document.getElementById("texture").files[0];
+					if (!name) {
+						errorMessage = "Enter a name for the item.";
+						return;
+					}
+					if (!textureFile) {
+						errorMessage = "Choose a clothing texture to upload.";
+						return;
+					}
 					let bodyFormData = new FormData();
-					bodyFormData.append("name", document.getElementById("name").value);
+					bodyFormData.append("name", name);
 					bodyFormData.append("description", document.getElementById("description").value);
-					bodyFormData.append("type", document.getElementById("assettype").value);
+					bodyFormData.append("assetTypeId", document.getElementById("assettype").value);
 					bodyFormData.append("genre", document.getElementById("assetgenre").value);
 					bodyFormData.append("price", document.getElementById("price").value);
 					bodyFormData.append("isForSale", document.getElementById("is_for_sale").checked ? "true" : "false");
-					bodyFormData.append("texture", document.getElementById("texture").files[0]);
+					bodyFormData.append("file", textureFile);
 					disabled = true;
 					request
 						.post("/asset/create/clothing", bodyFormData)
