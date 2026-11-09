@@ -63,113 +63,111 @@ public class AdminApiController : ControllerBase
     // The checked-in admin bundle is prebuilt. Keep this small enhancement in the
     // backend response so Discord identity details appear even before that bundle
     // is rebuilt from the Svelte source.
-    private const string discordIdentityPanelScript = """
-        (() => {
-            const installAssetUploadHints = () => {
-                if (window.location.pathname !== "/admin/asset/create") return;
+    private const string discordIdentityPanelScript = @"(() => {
+    const installAssetUploadHints = () => {
+        if (window.location.pathname !== ""/admin/asset/create"") return;
 
-                const typeSelect = document.getElementById("assettype");
-                const fileInput = document.getElementById("rbxm");
-                const fileLabel = document.querySelector('label[for="rbxm"]');
-                if (!typeSelect || !fileInput || !fileLabel) return;
+        const typeSelect = document.getElementById(""assettype"");
+        const fileInput = document.getElementById(""rbxm"");
+        const fileLabel = document.querySelector('label[for=""rbxm""]');
+        if (!typeSelect || !fileInput || !fileLabel) return;
 
-                const updateHint = () => {
-                    const isImage = typeSelect.value === "1" || typeSelect.value === "13";
-                    fileLabel.textContent = isImage ? "PNG or JPG image file" : ".RBXM File";
-                    fileInput.accept = isImage ? "image/png,image/jpeg,.png,.jpg,.jpeg" : ".rbxm,.rbxmx";
+        const updateHint = () => {
+            const isImage = typeSelect.value === ""1"" || typeSelect.value === ""13"";
+            fileLabel.textContent = isImage ? ""PNG or JPG image file"" : "".RBXM File"";
+            fileInput.accept = isImage ? ""image/png,image/jpeg,.png,.jpg,.jpeg"" : "".rbxm,.rbxmx"";
+        };
+
+        if (typeSelect.dataset.temporiaAssetTypeHint !== ""1"") {
+            typeSelect.addEventListener(""change"", updateHint);
+            typeSelect.dataset.temporiaAssetTypeHint = ""1"";
+        }
+        updateHint();
+    };
+
+    const getUserId = () => {
+        const match = window.location.pathname.match(/^\/admin\/manage-user\/(\d+)(?:\/|$)/);
+        return match ? match[1] : null;
+    };
+
+    const install = () => {
+        installAssetUploadHints();
+        const userId = getUserId();
+        if (!userId) return;
+
+        const avatar = document.querySelector("".col-12.col-lg-4 .avatar-thumb"");
+        if (!avatar) return;
+
+        const column = avatar.closest("".col-12.col-lg-4"");
+        if (!column) return;
+
+        const existing = column.querySelector("".temporia-discord-identity"");
+        if (existing && existing.dataset.userId === userId) return;
+        if (existing) existing.remove();
+
+        if (avatar.dataset.temporiaDiscordLookup === userId) return;
+        avatar.dataset.temporiaDiscordLookup = userId;
+
+        fetch(""/admin-api/api/user?userId="" + encodeURIComponent(userId), {
+            credentials: ""same-origin""
+        })
+            .then(response => {
+                if (!response.ok) throw new Error(""Could not load Discord account details"");
+                return response.json();
+            })
+            .then(data => {
+                if (getUserId() !== userId || !avatar.isConnected) return;
+
+                const currentColumn = avatar.closest("".col-12.col-lg-4"");
+                if (!currentColumn || currentColumn.querySelector("".temporia-discord-identity"")) return;
+
+                const profileCard = avatar.closest("".card"");
+                if (!profileCard) return;
+
+                const card = document.createElement(""div"");
+                card.className = ""card mt-2 temporia-discord-identity"";
+                card.dataset.userId = userId;
+
+                const header = document.createElement(""div"");
+                header.className = ""card card-body card-header"";
+                const heading = document.createElement(""h4"");
+                heading.className = ""mb-0"";
+                heading.textContent = ""Discord Verification"";
+                header.appendChild(heading);
+
+                const body = document.createElement(""div"");
+                body.className = ""card-body"";
+
+                const addRow = (label, value, isLast) => {
+                    const row = document.createElement(""p"");
+                    row.className = isLast ? ""mb-0"" : ""mb-1"";
+                    const name = document.createElement(""strong"");
+                    name.textContent = label + "":"";
+                    row.appendChild(name);
+                    row.appendChild(document.createTextNode("" "" + (value || ""Not linked"")));
+                    body.appendChild(row);
                 };
 
-                if (typeSelect.dataset.temporiaAssetTypeHint !== "1") {
-                    typeSelect.addEventListener("change", updateHint);
-                    typeSelect.dataset.temporiaAssetTypeHint = "1";
+                addRow(""Discord ID"", data.discord_id, false);
+                addRow(""Discord Username"", data.discord_username, false);
+                addRow(""Verified Email"", data.discord_email, true);
+
+                card.appendChild(header);
+                card.appendChild(body);
+                profileCard.insertAdjacentElement(""afterend"", card);
+            })
+            .catch(() => {
+                if (avatar.dataset.temporiaDiscordLookup === userId) {
+                    avatar.dataset.temporiaDiscordLookup = """";
                 }
-                updateHint();
-            };
+            });
+    };
 
-            const getUserId = () => {
-                const match = window.location.pathname.match(/^\/admin\/manage-user\/(\d+)(?:\/|$)/);
-                return match ? match[1] : null;
-            };
-
-            const install = () => {
-                installAssetUploadHints();
-                const userId = getUserId();
-                if (!userId) return;
-
-                const avatar = document.querySelector(".col-12.col-lg-4 .avatar-thumb");
-                if (!avatar) return;
-
-                const column = avatar.closest(".col-12.col-lg-4");
-                if (!column) return;
-
-                const existing = column.querySelector(".temporia-discord-identity");
-                if (existing && existing.dataset.userId === userId) return;
-                if (existing) existing.remove();
-
-                if (avatar.dataset.temporiaDiscordLookup === userId) return;
-                avatar.dataset.temporiaDiscordLookup = userId;
-
-                fetch("/admin-api/api/user?userId=" + encodeURIComponent(userId), {
-                    credentials: "same-origin"
-                })
-                    .then(response => {
-                        if (!response.ok) throw new Error("Could not load Discord account details");
-                        return response.json();
-                    })
-                    .then(data => {
-                        if (getUserId() !== userId || !avatar.isConnected) return;
-
-                        const currentColumn = avatar.closest(".col-12.col-lg-4");
-                        if (!currentColumn || currentColumn.querySelector(".temporia-discord-identity")) return;
-
-                        const profileCard = avatar.closest(".card");
-                        if (!profileCard) return;
-
-                        const card = document.createElement("div");
-                        card.className = "card mt-2 temporia-discord-identity";
-                        card.dataset.userId = userId;
-
-                        const header = document.createElement("div");
-                        header.className = "card card-body card-header";
-                        const heading = document.createElement("h4");
-                        heading.className = "mb-0";
-                        heading.textContent = "Discord Verification";
-                        header.appendChild(heading);
-
-                        const body = document.createElement("div");
-                        body.className = "card-body";
-
-                        const addRow = (label, value, isLast) => {
-                            const row = document.createElement("p");
-                            row.className = isLast ? "mb-0" : "mb-1";
-                            const name = document.createElement("strong");
-                            name.textContent = label + ":";
-                            row.appendChild(name);
-                            row.appendChild(document.createTextNode(" " + (value || "Not linked")));
-                            body.appendChild(row);
-                        };
-
-                        addRow("Discord ID", data.discord_id, false);
-                        addRow("Discord Username", data.discord_username, false);
-                        addRow("Verified Email", data.discord_email, true);
-
-                        card.appendChild(header);
-                        card.appendChild(body);
-                        profileCard.insertAdjacentElement("afterend", card);
-                    })
-                    .catch(() => {
-                        if (avatar.dataset.temporiaDiscordLookup === userId) {
-                            avatar.dataset.temporiaDiscordLookup = "";
-                        }
-                    });
-            };
-
-            const observer = new MutationObserver(install);
-            observer.observe(document.documentElement, { childList: true, subtree: true });
-            window.__temporiaDiscordIdentityObserver = observer;
-            install();
-        })();
-        """;
+    const observer = new MutationObserver(install);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    window.__temporiaDiscordIdentityObserver = observer;
+    install();
+})();";
 
     private bool IsLoggedIn()
     {
