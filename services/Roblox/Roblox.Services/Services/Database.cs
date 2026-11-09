@@ -49,7 +49,7 @@ public static class Database
         using (var schemaConnection = unsafeConnection)
         {
             schemaConnection.Open();
-            schemaConnection.Execute("""
+            schemaConnection.Execute(@"
                 CREATE TABLE IF NOT EXISTS temporia_discord_identity (
                     user_id BIGINT NOT NULL,
                     discord_id TEXT NOT NULL,
@@ -59,11 +59,11 @@ public static class Database
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     CONSTRAINT pk_temporia_discord_identity PRIMARY KEY (user_id),
                     CONSTRAINT fk_temporia_discord_identity_user
-                        FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE,
+                        FOREIGN KEY (user_id) REFERENCES ""user""(id) ON DELETE CASCADE,
                     CONSTRAINT uq_temporia_discord_identity_discord_id UNIQUE (discord_id),
                     CONSTRAINT uq_temporia_discord_identity_email UNIQUE (email_normalized)
                 );
-                """);
+                ");
         }
 
         var allTables = connection.Query("select * from information_schema.tables WHERE table_schema = :table_schema AND table_catalog = :table_catalog", new
