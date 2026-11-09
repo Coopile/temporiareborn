@@ -169,6 +169,7 @@ public class DiscordVerify : RobloxPageModel
             {
                 Id = userId,
                 Username = username,
+                Email = email,
                 ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds()
             };
             var protectedProof = _proofProtector.Protect(JsonSerializer.Serialize(proof));
