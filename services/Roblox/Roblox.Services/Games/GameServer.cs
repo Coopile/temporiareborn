@@ -375,7 +375,7 @@ public class GameServerService : ServiceBase
         // A player who is inside a running game may not make website requests.
         // Keep their presence fresh from the authenticated game-server heartbeat.
         await db.ExecuteAsync(
-            "UPDATE \\"user\\" SET online_at = :u WHERE id IN " +
+            "UPDATE \"user\" SET online_at = :u WHERE id IN " +
             "(SELECT user_id FROM asset_server_player WHERE server_id = :id::uuid)",
             new
             {
