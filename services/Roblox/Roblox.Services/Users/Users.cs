@@ -1722,37 +1722,46 @@ public class UsersService : ServiceBase, IService
 
     public async Task<IEnumerable<PresenceEntry>> MultiGetPresence(IEnumerable<long> userIds)
     {
-        var ids = userIds.ToList();
-        if (ids.Count == 0) return Array.Empty<PresenceEntry>();
+        var ids = userIds.Distinct().ToArray();
+        if (ids.Length == 0) return Array.Empty<PresenceEntry>();
 
+        var now = DateTime.UtcNow;
+        var serverRecent = now.Subtract(TimeSpan.FromSeconds(45));
         var sql = new SqlBuilder();
-        var t = sql.AddTemplate("SELECT id as userId, online_at as onlineAt, asset_server_player.asset_id as currentPlaceId, ua.universe_id as currentUniverseId FROM \"user\" LEFT JOIN asset_server_player ON asset_server_player.user_id = \"user\".id LEFT JOIN universe_asset ua on asset_server_player.asset_id = ua.asset_id /**where**/ LIMIT 1000");
+        var t = sql.AddTemplate(
+            "SELECT \\"user\\".id as userId, \\"user\\".online_at as onlineAt, " +
+            "CASE WHEN asset_server.updated_at >= :server_recent THEN asset_server_player.asset_id ELSE NULL END as currentPlaceId, " +
+            "CASE WHEN asset_server.updated_at >= :server_recent THEN ua.universe_id ELSE NULL END as currentUniverseId " +
+            "FROM \\"user\\" " +
+            "LEFT JOIN asset_server_player ON asset_server_player.user_id = \\"user\\".id " +
+            "LEFT JOIN asset_server ON asset_server.id = asset_server_player.server_id " +
+            "LEFT JOIN universe_asset ua on asset_server_player.asset_id = ua.asset_id " +
+            "/**where**/ LIMIT 1000",
+            new { server_recent = serverRecent });
         foreach (var item in ids)
         {
-            sql.OrWhere("\"user\".id = " + item);
+            sql.OrWhere("\\"user\\".id = " + item);
         }
 
         var presenceData = await db.QueryAsync<DbPresenceEntry>(t.RawSql, t.Parameters);
         var results = new List<PresenceEntry>();
         foreach (var item in presenceData)
         {
-            var userId = item.userId;
-            var isOnline = item.onlineAt >= DateTime.UtcNow.Subtract(TimeSpan.FromMinutes(5));
-            var placeId = item.currentPlaceId;
-            var universeId = item.currentUniverseId;
+            var isOnline = item.onlineAt >= now.Subtract(TimeSpan.FromMinutes(5));
+            var placeId = isOnline ? item.currentPlaceId : null;
+            var universeId = placeId != null ? item.currentUniverseId : null;
 
-            var result = new PresenceEntry
+            results.Add(new PresenceEntry
             {
-                userId = userId,
+                userId = item.userId,
                 userPresenceType = placeId != null ? PresenceType.InGame :
                     isOnline ? PresenceType.Online : PresenceType.Offline,
-                lastLocation = placeId != null ? "Playing" : "Website",
+                lastLocation = !isOnline ? string.Empty : placeId != null ? "Playing" : "Website",
                 rootPlaceId = placeId,
                 gameId = universeId,
                 placeId = placeId,
-                lastOnline = placeId != null ? DateTime.UtcNow : item.onlineAt,
-            };
-            results.Add(result);
+                lastOnline = item.onlineAt,
+            });
         }
 
         return results;
