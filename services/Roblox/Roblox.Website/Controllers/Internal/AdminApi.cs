@@ -171,7 +171,15 @@ public class AdminApiController : ControllerBase
             });
     };
 
-    const observer = new MutationObserver(install);
+    let installScheduled = false;
+    const observer = new MutationObserver(() => {
+        if (installScheduled) return;
+        installScheduled = true;
+        window.requestAnimationFrame(() => {
+            installScheduled = false;
+            install();
+        });
+    });
     observer.observe(document.documentElement, { childList: true, subtree: true });
     window.__temporiaDiscordIdentityObserver = observer;
     install();
