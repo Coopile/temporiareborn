@@ -2025,10 +2025,22 @@ Thank you for your understanding,
 
         if (isPackage)
         {
-            packageAssetIds = request.packageAssetIds.Split(",").Select(long.Parse);
-            // validate
-            if (request.packageAssetIds == null)
+            if (string.IsNullOrWhiteSpace(request.packageAssetIds))
                 throw new StaffException("Must specify assetIds when creating a package");
+
+            var parsedPackageAssetIds = new List<long>();
+            foreach (var rawId in request.packageAssetIds.Split(
+                         ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!long.TryParse(rawId, out var parsedId) || parsedId <= 0)
+                    throw new StaffException("Package asset IDs must be positive numbers separated by commas.");
+                parsedPackageAssetIds.Add(parsedId);
+            }
+
+            if (parsedPackageAssetIds.Count == 0)
+                throw new StaffException("Must specify at least one asset ID when creating a package");
+
+            packageAssetIds = parsedPackageAssetIds;
             var packages = (await services.assets.MultiGetAssetDeveloperDetails(packageAssetIds)).ToList();
             var result = new Dictionary<Type, int>();
             foreach (var item in packages)
@@ -2066,8 +2078,22 @@ Thank you for your understanding,
         if (request.rbxm != null)
         {
             var fileData = request.rbxm.OpenReadStream();
-            // TODO: we should probably be validating audio and image uploads...
-            if (request.assetTypeId != Type.Audio && request.assetTypeId != Type.Image)
+            if (request.assetTypeId is Type.Image or Type.Decal)
+            {
+                var validImage = false;
+                try
+                {
+                    validImage = await services.assets.ValidateImage(fileData) is not null;
+                }
+                catch
+                {
+                    validImage = false;
+                }
+
+                if (!validImage)
+                    throw new StaffException("Image and decal items must use a valid PNG or JPEG image.");
+            }
+            else if (request.assetTypeId != Type.Audio)
             {
                 var isOk = await services.assets.ValidateAssetFile(fileData, request.assetTypeId);
                 if (!isOk)
