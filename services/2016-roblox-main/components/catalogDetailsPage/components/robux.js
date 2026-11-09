@@ -30,7 +30,7 @@ const Robux = props => {
   }
   return <span className='mb-0'>
     <span className={s.prefix}>{props.prefix}</span>
-    <div className={s.image}></div>
+    <span className={s.image}></span>
     <span className={s.amount}>{props.children}</span>
   </span>
 }
