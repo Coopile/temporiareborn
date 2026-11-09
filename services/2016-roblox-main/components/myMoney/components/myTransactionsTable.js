@@ -41,6 +41,8 @@ const DescriptionEntry = props => {
     if (props.details && props.details.name && !noun) {
       noun = props.details.name;
     }
+  } else if (props.details && props.details.type === 'RobloxProduct' && props.details.name) {
+    noun = props.details.name;
   }
   if (!noun) {
     // item was deleted ?
@@ -71,9 +73,11 @@ const useSellerStyles = createUseStyles({
 
 const SellerEntry = props => {
   const s = useSellerStyles();
+  if (!props.id) {
+    return <div>{props.name || "Temporia"}</div>;
+  }
   if (props.type === 'Group') {
-    // TODO
-    return <div>{props.name}</div>
+    return <div>{props.name || "Group"}</div>
   }
   return <div>
     <Link href={`/users/${props.id}/profile`}>
