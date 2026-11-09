@@ -75,7 +75,6 @@ const UpgradePage = () => {
   };
 
   const currentId = current ? Number(current.membershipType) : 0;
-  const currentPlan = plans.find(plan => plan.id === currentId);
   return (
     <main className={s.page}>
       <h1 className={s.heading}>Builders Club Upgrades</h1>
@@ -119,7 +118,7 @@ const UpgradePage = () => {
 
       {message ? <p className={s.message} role="status">{message}</p> : null}
       {error ? <p className={s.error} role="alert">{error}</p> : null}
-      <p className={s.note}>Membership selection changes your in-game membership tier and daily stipend. No real-money payment is taken.</p>
+      <p className={s.note}>Membership selection changes your in-game membership tier and daily stipend. No Robux or Tickets are deducted, and no real-money payment is taken.</p>
     </main>
   );
 };
