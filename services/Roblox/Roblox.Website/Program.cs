@@ -231,10 +231,18 @@ app.UseMiddleware<FrontendProxyMiddleware>();
 app.UseRobloxLoggingMiddleware();
 
 app.UseExceptionHandler("/error");
-//await CommandHandler.Configure("ws://localhost:3189", "hello world of deving 1234");
-//CommandHandler.Configure(configuration.GetSection("Render:BaseUrl").Value, configuration.GetSection("Render:Authorization").Value); // will be removed soon
+var renderWebSocketUrl = configuration.GetSection("Render:BaseUrl").Value;
+var renderAuthorization = configuration.GetSection("GameServerAuthorization").Value;
+if (!string.IsNullOrWhiteSpace(renderWebSocketUrl) &&
+    !string.IsNullOrWhiteSpace(renderAuthorization))
+{
+    CommandHandler.Configure(renderWebSocketUrl, renderAuthorization);
+}
+else
+{
+    Console.WriteLine("[RenderHost] PC RCC WebSocket is not configured. Remote thumbnails and avatar rendering will remain unavailable until Render:BaseUrl is set.");
+}
 SignatureController.Setup();
-RenderingHandler.Configure(configuration.GetSection("BaseUrl").Value, configuration.GetSection("Directories:RCCService").Value, configuration.GetSection("Directories:RCCLuaScripts").Value);
 SessionMiddleware.Configure(configuration.GetSection("Jwt:Sessions").Value);
 app.UseTimerMiddleware(); // Must always be last
 
