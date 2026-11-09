@@ -533,7 +533,7 @@ namespace Roblox.Website.Controllers
                 {
                     jobId = (string?)null,
                     status = (int)JoinStatus.Error,
-                    message = "Temporia could not start its game server. RCCService is not available on this backend host.",
+                    message = "Temporia could not reach a running PC game server. Start the RCC host on your Windows PC and check the backend game-server host configuration.",
                 };
             }
         }
@@ -587,11 +587,17 @@ namespace Roblox.Website.Controllers
             string finalTicket = $"{formattedDateTime};{ticketSignature2};{ticketSignature}";
             FeatureFlags.FeatureCheck(FeatureFlag.GamesEnabled, FeatureFlag.GameJoinEnabled);
 
+            if (!GameServerService.currentGameServerPorts.TryGetValue(jobId, out var gamePort) ||
+                !GameServerService.currentGameServerAddresses.TryGetValue(jobId, out var machineAddress))
+            {
+                throw new RobloxException(503, 0, "The selected PC game server is no longer available. Please try joining again.");
+            }
+
             dynamic joinScript = new
             {
                 ClientPort = 0,
-                MachineAddress = "75.162.0.5",
-                ServerPort = GameServerService.currentGameServerPorts[jobId],
+                MachineAddress = machineAddress,
+                ServerPort = gamePort,
                 PingUrl = "",
                 PingInterval = 120,
                 UserName = username,
@@ -700,10 +706,10 @@ namespace Roblox.Website.Controllers
         }
 
         [HttpPostBypass("/gs/shutdown")]
-        public void ShutDownServer([Required, MVC.FromBody] ReportActivity request)
+        public async Task ShutDownServer([Required, MVC.FromBody] ReportActivity request)
         {
             CheckServerAuth(request.authorization);
-            services.gameServer.ShutDownServer(request.serverId);
+            await services.gameServer.ShutDownServer(request.serverId);
         }
 
         [HttpPostBypass("/gs/players/report")]
