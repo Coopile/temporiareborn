@@ -123,6 +123,9 @@ namespace Roblox.Rendering
 
         private static async Task<RenderResponse<Stream>> SendCommand(string command, IEnumerable<dynamic> arguments, CancellationToken? cancellationToken)
         {
+            if (wsUrl == null)
+                throw new InvalidOperationException("The PC RCC render host is not configured. Set Render:BaseUrl on the backend.");
+
             var id = Guid.NewGuid().ToString();
             var cmd = new RenderRequest()
             {
@@ -148,16 +151,17 @@ namespace Roblox.Rendering
             mux.ReleaseMutex();
             // Send message
             var bits = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(cmd));
+            var connectionWaitStarted = DateTime.UtcNow;
             while (ws is not {State: WebSocketState.Open})
             {
-                Writer.Info(LogGroup.GeneralRender, "Ws not available, retry in a second");
-#if DEBUG 
-                await Task.Delay(TimeSpan.FromSeconds(60), cancellationToken  ?? CancellationToken.None);
-#else
-                await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken  ?? CancellationToken.None);
-#endif
-                if (cancellationToken is {IsCancellationRequested: true})
+                if (cancellationToken is { IsCancellationRequested: true })
                     throw new TaskCanceledException();
+
+                if (DateTime.UtcNow - connectionWaitStarted > TimeSpan.FromMinutes(2))
+                    throw new TimeoutException("The PC RCC render host did not connect within two minutes.");
+
+                Writer.Info(LogGroup.GeneralRender, "PC RCC WebSocket is not available; retrying.");
+                await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken ?? CancellationToken.None);
             }
             await ws.SendAsync(bits, WebSocketMessageType.Text, true, cancellationToken ?? CancellationToken.None);
 
