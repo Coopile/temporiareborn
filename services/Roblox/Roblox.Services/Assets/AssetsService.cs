@@ -408,11 +408,22 @@ public class AssetsService : ServiceBase, IService
 
     #region RenderMethods
 
+    private static async Task<string> ReadRenderStreamAsBase64(Stream renderStream, CancellationToken? cancellationToken = null)
+    {
+        await using (renderStream)
+        await using (var memoryStream = new MemoryStream())
+        {
+            await renderStream.CopyToAsync(memoryStream, cancellationToken ?? CancellationToken.None);
+            return Convert.ToBase64String(memoryStream.ToArray());
+        }
+    }
+
     private async Task CreateAssetTextureThumbnail(long assetId, Models.Assets.Type assetType, CancellationToken? cancellationToken = null)
     {
         bool isFace = assetType == Type.Face;
         var latestVersion = await GetLatestAssetVersion(assetId);
-        string response = await Rendering.RenderingHandler.RequestImageThumbnail(assetId, 20, isFace);
+        await using var renderStream = await CommandHandler.RequestTextureThumbnail(assetId, (int)assetType, cancellationToken);
+        string response = await ReadRenderStreamAsBase64(renderStream, cancellationToken);
         string ResizedBase64 = await AvatarService.GetResizedImageFromBase64(response, 420, 420);
         byte[] imageBytes = Convert.FromBase64String(ResizedBase64);
         using (var imageStream = new MemoryStream(imageBytes))
@@ -473,7 +484,8 @@ public class AssetsService : ServiceBase, IService
     private async Task CreateAssetThumbnail(long assetId, CancellationToken? cancellationToken = null)
     {
         var latestVersion = await GetLatestAssetVersion(assetId);
-        string response = await Rendering.RenderingHandler.RequestHatThumbnail(assetId, 20);
+        await using var renderStream = await CommandHandler.RequestAssetThumbnail(assetId, cancellationToken);
+        string response = await ReadRenderStreamAsBase64(renderStream, cancellationToken);
         string ResizedBase64 = await AvatarService.GetResizedImageFromBase64(response, 420, 420);
         byte[] imageBytes = Convert.FromBase64String(ResizedBase64);
         using (var imageStream = new MemoryStream(imageBytes))
@@ -487,7 +499,8 @@ public class AssetsService : ServiceBase, IService
     private async Task CreateMeshThumbnail(long assetId, CancellationToken? cancellationToken = null)
     {
         var latestVersion = await GetLatestAssetVersion(assetId);
-        string response = await RenderingHandler.RequestMeshThumbnail(assetId, 20);
+        await using var renderStream = await CommandHandler.RequestAssetMesh(assetId, cancellationToken);
+        string response = await ReadRenderStreamAsBase64(renderStream, cancellationToken);
         string ResizedBase64 = await AvatarService.GetResizedImageFromBase64(response, 420, 420);
         byte[] imageBytes = Convert.FromBase64String(ResizedBase64);
         using (var imageStream = new MemoryStream(imageBytes))
@@ -501,7 +514,8 @@ public class AssetsService : ServiceBase, IService
     {
         string key;
         var latestVersion = await GetLatestAssetVersion(assetId);
-        string response = await RenderingHandler.RequestPlaceRender(assetId, 20, 1680, 945);
+        await using var renderStream = await CommandHandler.RequestAssetGame(assetId, 1680, 945, cancellationToken);
+        string response = await ReadRenderStreamAsBase64(renderStream, cancellationToken);
         string ResizedBase64 = await AvatarService.GetResizedImageFromBase64(response, 352, 352);
         byte[] imageBytes = Convert.FromBase64String(ResizedBase64);
         using (var imageStream = new MemoryStream(imageBytes))
@@ -556,7 +570,8 @@ public class AssetsService : ServiceBase, IService
         if (thumbnailToUse == null)
         {
             Writer.Info(LogGroup.GameIconRender, "start game icon render. placeId={0}", assetId);
-            string rawRender = await RenderingHandler.RequestPlaceRender(assetId, 60, 1680, 1680);
+            await using var renderStream = await CommandHandler.RequestAssetGame(assetId, 1680, 1680, cancellationToken);
+            string rawRender = await ReadRenderStreamAsBase64(renderStream, cancellationToken);
             string ResizedBase64 = await AvatarService.GetResizedImageFromBase64(rawRender, 352, 352);
             byte[] imageBytes = Convert.FromBase64String(ResizedBase64);
             using (var imageStream = new MemoryStream(imageBytes))
@@ -609,7 +624,8 @@ public class AssetsService : ServiceBase, IService
     private async Task CreateClothingThumbnail(long assetId, Models.Assets.Type assetType, CancellationToken? cancellationToken = null)
     {
         var latestVersion = await GetLatestAssetVersion(assetId);
-        string response = await RenderingHandler.RequestClothingRender(assetId, 20);
+        await using var renderStream = await CommandHandler.RequestAssetThumbnail(assetId, cancellationToken);
+        string response = await ReadRenderStreamAsBase64(renderStream, cancellationToken);
         string ResizedBase64 = await AvatarService.GetResizedImageFromBase64(response, 420, 420);
         byte[] imageBytes = Convert.FromBase64String(ResizedBase64);
         using (var imageStream = new MemoryStream(imageBytes))
@@ -622,7 +638,8 @@ public class AssetsService : ServiceBase, IService
     private async Task CreateHeadThumbnail(long assetId, Models.Assets.Type assetType, CancellationToken? cancellationToken = null)
     {
         var latestVersion = await GetLatestAssetVersion(assetId);
-        string response = await RenderingHandler.RequestHeadRender(assetId, 20);
+        await using var renderStream = await CommandHandler.RequestAssetThumbnail(assetId, cancellationToken);
+        string response = await ReadRenderStreamAsBase64(renderStream, cancellationToken);
         string ResizedBase64 = await AvatarService.GetResizedImageFromBase64(response, 420, 420);
         byte[] imageBytes = Convert.FromBase64String(ResizedBase64);
         using (var imageStream = new MemoryStream(imageBytes))
