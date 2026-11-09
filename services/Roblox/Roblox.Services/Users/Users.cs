@@ -1729,18 +1729,18 @@ public class UsersService : ServiceBase, IService
         var serverRecent = now.Subtract(TimeSpan.FromSeconds(45));
         var sql = new SqlBuilder();
         var t = sql.AddTemplate(
-            "SELECT \\"user\\".id as userId, \\"user\\".online_at as onlineAt, " +
+            "SELECT \"user\".id as userId, \"user\".online_at as onlineAt, " +
             "CASE WHEN asset_server.updated_at >= :server_recent THEN asset_server_player.asset_id ELSE NULL END as currentPlaceId, " +
             "CASE WHEN asset_server.updated_at >= :server_recent THEN ua.universe_id ELSE NULL END as currentUniverseId " +
-            "FROM \\"user\\" " +
-            "LEFT JOIN asset_server_player ON asset_server_player.user_id = \\"user\\".id " +
+            "FROM \"user\" " +
+            "LEFT JOIN asset_server_player ON asset_server_player.user_id = \"user\".id " +
             "LEFT JOIN asset_server ON asset_server.id = asset_server_player.server_id " +
             "LEFT JOIN universe_asset ua on asset_server_player.asset_id = ua.asset_id " +
             "/**where**/ LIMIT 1000",
             new { server_recent = serverRecent });
         foreach (var item in ids)
         {
-            sql.OrWhere("\\"user\\".id = " + item);
+            sql.OrWhere("\"user\".id = " + item);
         }
 
         var presenceData = await db.QueryAsync<DbPresenceEntry>(t.RawSql, t.Parameters);
