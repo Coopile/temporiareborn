@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createContainer } from "unstated-next";
 import request from "../lib/request";
 import { getRobux } from "../services/economy";
@@ -37,29 +37,73 @@ const AuthenticationStore = createContainer(() => {
     });
   }, []);
 
+  const refreshBalances = useCallback(async () => {
+    if (!userId) return null;
+    const data = await getRobux({ userId });
+    setRobux(Number.isFinite(Number(data.robux)) ? Number(data.robux) : 0);
+    setTix(Number.isFinite(Number(data.tickets)) ? Number(data.tickets) : 0);
+    return data;
+  }, [userId]);
+
   useEffect(() => {
-    if (!userId) return;
-    // Get Robux
-    getRobux({ userId }).then((data) => {
-      setRobux(data.robux || 0);
-      setTix(data.tickets || 0);
-    }).catch(e => {
-      // what do we do here?
-      console.error('[error] robux error', e);
-    });
-    // Get notifications
+    if (!userId) return undefined;
+    let active = true;
+    let heartbeatRunning = false;
+
+    const heartbeat = () => {
+      if (!active || heartbeatRunning ||
+          (typeof document !== "undefined" && document.visibilityState === "hidden")) {
+        return;
+      }
+      heartbeatRunning = true;
+      // Authenticated requests refresh the server-side online_at timestamp.
+      getMyInfo().then(result => {
+        if (active && result && result.id === userId) {
+          setUsername(result.name || username);
+        }
+      }).catch(() => {}).finally(() => {
+        heartbeatRunning = false;
+      });
+    };
+
+    const refresh = () => {
+      refreshBalances().catch(e => {
+        console.error('[error] robux refresh error', e);
+      });
+      heartbeat();
+    };
+
+    refresh();
+    const interval = window.setInterval(refresh, 60 * 1000);
+    const onFocus = () => refresh();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
     Promise.all([
       getInboundTradeCount(),
       getUnreadMessageCount(),
       getFriendRequestCount(),
     ]).then(([inboundTradeCount, messageCount, friendRequestCount]) => {
+      if (!active) return;
       setNotificationCount({
         messages: messageCount,
         friendRequests: friendRequestCount,
         trades: inboundTradeCount,
-      })
-    })
-  }, [userId]);
+      });
+    }).catch(e => {
+      console.error("[error] notification refresh error", e);
+    });
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [userId, refreshBalances]);
 
   return {
     userId,
@@ -69,6 +113,7 @@ const AuthenticationStore = createContainer(() => {
 
     robux,
     tix,
+    refreshBalances,
 
     notificationCount,
     isStaff
