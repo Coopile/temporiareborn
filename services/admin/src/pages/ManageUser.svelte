@@ -103,6 +103,16 @@
 								</p>
 							</div>
 						</div>
+						<div class="card mt-2">
+							<div class="card card-body card-header">
+								<h4 class="mb-0">Discord Verification</h4>
+							</div>
+							<div class="card-body">
+								<p class="mb-1"><strong>Discord ID:</strong> {info.data.discord_id || "Not linked"}</p>
+								<p class="mb-1"><strong>Discord Username:</strong> {info.data.discord_username || "Not linked"}</p>
+								<p class="mb-0"><strong>Verified Email:</strong> {info.data.discord_email || "Not linked"}</p>
+							</div>
+						</div>
 					</div>
 					<div class="col-12 col-lg-8">
 						<div class="card">
