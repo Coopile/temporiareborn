@@ -2217,6 +2217,19 @@ Thank you for your understanding,
     [HttpPost("asset/create/clothing"), StaffFilter(Access.CreateClothingAsset)]
     public async Task<dynamic> CreateClothingAsset([Required, FromForm] CreateClothingRequest request)
     {
+        // Accept the previous admin bundle's field names as well as the corrected
+        // names. The prebuilt bundle may still post "texture" and "type".
+        if (request.file == null)
+            request.file = Request.Form.Files.GetFile("texture") ?? Request.Form.Files.GetFile("file");
+
+        if (!Request.Form.ContainsKey("assetTypeId") &&
+            Request.Form.TryGetValue("type", out var legacyAssetType) &&
+            Enum.TryParse<Type>(legacyAssetType.ToString(), true, out var parsedAssetType) &&
+            Enum.IsDefined(parsedAssetType))
+        {
+            request.assetTypeId = parsedAssetType;
+        }
+
         if (request.file == null)
             throw new StaffException("No file specified");
         
