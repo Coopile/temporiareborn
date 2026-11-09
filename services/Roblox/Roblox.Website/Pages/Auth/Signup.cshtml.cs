@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Npgsql;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.DataProtection;
 using System.Text.Json;
@@ -53,6 +54,7 @@ public class Signup : RobloxPageModel
     {
         public string Id { get; set; } = "";
         public string Username { get; set; } = "";
+        public string Email { get; set; } = "";
         public long ExpiresAt { get; set; }
     }
 
@@ -97,7 +99,7 @@ public class Signup : RobloxPageModel
             var json = _discordProtector.Unprotect(protectedProof);
             var proof = JsonSerializer.Deserialize<DiscordSignupProof>(json);
             if (proof == null || string.IsNullOrWhiteSpace(proof.Id) ||
-                string.IsNullOrWhiteSpace(proof.Username) ||
+                string.IsNullOrWhiteSpace(proof.Username) || string.IsNullOrWhiteSpace(proof.Email) ||
                 proof.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
             {
                 return null;
@@ -339,8 +341,23 @@ public class Signup : RobloxPageModel
         UserId createdUser;
         try
         {
-            createdUser =
-                await services.users.CreateUser(username!, password!, Gender.Unknown);
+            createdUser = await services.users.CreateUser(
+                username!,
+                password!,
+                Gender.Unknown,
+                discordId: proof.Id,
+                discordUsername: proof.Username,
+                discordEmail: proof.Email);
+        }
+        catch (PostgresException e) when (
+            e.SqlState == PostgresErrorCodes.UniqueViolation &&
+            (e.ConstraintName == "uq_temporia_discord_identity_discord_id" ||
+             e.ConstraintName == "uq_temporia_discord_identity_email"))
+        {
+            Writer.Info(LogGroup.SignUp, "Sign up blocked because the Discord ID or verified email is already linked.");
+            await services.cooldown.ResetCooldown(signupFinalKey);
+            errorMessage = "This Discord account or its verified email is already connected to a Temporia account.";
+            return new PageResult();
         }
         catch (Exception e)
         {
