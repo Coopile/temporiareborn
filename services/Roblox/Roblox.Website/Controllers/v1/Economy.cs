@@ -100,7 +100,7 @@ public class EconomyControllerV1 : ControllerBase
             throw new BadRequestException(0, "assetId does not match provided assetId");
         // Confirm the user is not trying to buy their own item
         if (userAsset.userId == safeUserSession.userId)
-            throw new BadRequestException(0, "BadRequest");
+            throw new BadRequestException(0, "You cannot buy your own listing.");
         // Check item data
         var itemData = await services.assets.GetAssetCatalogInfo(assetId);
         // Confirm item is limited
@@ -214,7 +214,7 @@ public class EconomyControllerV1 : ControllerBase
         stopwatch.Start();
         // some sanity checks
         if (request.expectedSellerId == safeUserSession.userId)
-            throw new RobloxException(400, 0, "Bad userId");
+            throw new RobloxException(400, 0, "You cannot buy your own item.");
         if (request.userAssetId is 0 or < 0)
             request.userAssetId = null;
         // Confirm asset is buyable
