@@ -64,8 +64,8 @@ cat > /app/appsettings.json <<'JSON_CONFIG'
     "Authorization": "SET_IN_RENDER_ENVIRONMENT"
   },
   "Render": {
-    "BaseUrl": "ws://localhost:3189",
-    "Authorization": "SET_IN_RENDER_ENVIRONMENT"
+    "BaseUrl": "",
+    "Authorization": ""
   },
   "GameServerAuthorization": "SET_IN_RENDER_ENVIRONMENT",
   "OwnerUserId": [1, 12, 16, 74],
