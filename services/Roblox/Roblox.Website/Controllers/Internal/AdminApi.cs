@@ -82,8 +82,10 @@ public class AdminApiController : ControllerBase
 
         const updateHint = () => {
             const isImage = typeSelect.value === ""1"" || typeSelect.value === ""13"";
-            fileLabel.textContent = isImage ? ""PNG or JPG image file"" : "".RBXM File"";
-            fileInput.accept = isImage ? ""image/png,image/jpeg,.png,.jpg,.jpeg"" : "".rbxm,.rbxmx"";
+            const labelText = isImage ? ""PNG or JPG image file"" : "".RBXM File"";
+            const acceptedTypes = isImage ? ""image/png,image/jpeg,.png,.jpg,.jpeg"" : "".rbxm,.rbxmx"";
+            if (fileLabel.textContent !== labelText) fileLabel.textContent = labelText;
+            if (fileInput.getAttribute(""accept"") !== acceptedTypes) fileInput.setAttribute(""accept"", acceptedTypes);
         };
 
         if (typeSelect.dataset.temporiaAssetTypeHint !== ""1"") {
