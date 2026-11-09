@@ -945,7 +945,7 @@ public class UsersService : ServiceBase, IService
         return result;
     }
 
-    public async Task<UserId> CreateUser(string username, string password, Gender gender, long? overrideUserId = null)
+    public async Task<UserId> CreateUser(string username, string password, Gender gender, long? overrideUserId = null, string? discordId = null, string? discordUsername = null, string? discordEmail = null)
     {
         if (!Enum.IsDefined(gender))
             throw new ArgumentException(nameof(gender) + " is invalid: " + gender);
@@ -1034,6 +1034,30 @@ public class UsersService : ServiceBase, IService
             foreach (var id in Roblox.Configuration.SignupAssetIds)
             {
                 await CreateUserAsset(userId, id);
+            }
+
+            if (discordId != null)
+            {
+                var normalizedDiscordId = discordId.Trim();
+                var normalizedDiscordUsername = discordUsername?.Trim();
+                var email = discordEmail?.Trim();
+                if (string.IsNullOrWhiteSpace(normalizedDiscordId) ||
+                    string.IsNullOrWhiteSpace(normalizedDiscordUsername) ||
+                    string.IsNullOrWhiteSpace(email))
+                {
+                    throw new ArgumentException("A verified Discord ID, username, and email are required.");
+                }
+
+                await db.ExecuteAsync(
+                    "INSERT INTO temporia_discord_identity (user_id, discord_id, discord_username, email, email_normalized) VALUES (:user_id, :discord_id, :discord_username, :email, :email_normalized)",
+                    new
+                    {
+                        user_id = userId,
+                        discord_id = normalizedDiscordId,
+                        discord_username = normalizedDiscordUsername,
+                        email,
+                        email_normalized = email.ToLowerInvariant(),
+                    });
             }
 
             return new UserId
