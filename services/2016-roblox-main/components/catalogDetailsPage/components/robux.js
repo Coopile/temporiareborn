@@ -24,15 +24,15 @@ const Robux = props => {
   const s = useRobuxStyles();
   if (props.inline) {
     return <>
-      <div className={s.image}></div>
+      <span className={s.image}></span>
       <span className={s.amount}>{props.children}</span>
     </>
   }
-  return <p className='mb-0'>
+  return <span className='mb-0'>
     <span className={s.prefix}>{props.prefix}</span>
     <div className={s.image}></div>
     <span className={s.amount}>{props.children}</span>
-  </p>
+  </span>
 }
 
 export default Robux;
