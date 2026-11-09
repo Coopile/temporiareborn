@@ -60,6 +60,95 @@ public class AdminApiController : ControllerBase
     private static readonly Mutex adminStaticMux = new();
     private static readonly string adminRandomUrlPart = Guid.NewGuid().ToString();
 
+    // The checked-in admin bundle is prebuilt. Keep this small enhancement in the
+    // backend response so Discord identity details appear even before that bundle
+    // is rebuilt from the Svelte source.
+    private const string discordIdentityPanelScript = """
+        (() => {
+            const getUserId = () => {
+                const match = window.location.pathname.match(/^\/admin\/manage-user\/(\d+)(?:\/|$)/);
+                return match ? match[1] : null;
+            };
+
+            const install = () => {
+                const userId = getUserId();
+                if (!userId) return;
+
+                const avatar = document.querySelector(".col-12.col-lg-4 .avatar-thumb");
+                if (!avatar) return;
+
+                const column = avatar.closest(".col-12.col-lg-4");
+                if (!column) return;
+
+                const existing = column.querySelector(".temporia-discord-identity");
+                if (existing && existing.dataset.userId === userId) return;
+                if (existing) existing.remove();
+
+                if (avatar.dataset.temporiaDiscordLookup === userId) return;
+                avatar.dataset.temporiaDiscordLookup = userId;
+
+                fetch("/admin-api/api/user?userId=" + encodeURIComponent(userId), {
+                    credentials: "same-origin"
+                })
+                    .then(response => {
+                        if (!response.ok) throw new Error("Could not load Discord account details");
+                        return response.json();
+                    })
+                    .then(data => {
+                        if (getUserId() !== userId || !avatar.isConnected) return;
+
+                        const currentColumn = avatar.closest(".col-12.col-lg-4");
+                        if (!currentColumn || currentColumn.querySelector(".temporia-discord-identity")) return;
+
+                        const profileCard = avatar.closest(".card");
+                        if (!profileCard) return;
+
+                        const card = document.createElement("div");
+                        card.className = "card mt-2 temporia-discord-identity";
+                        card.dataset.userId = userId;
+
+                        const header = document.createElement("div");
+                        header.className = "card card-body card-header";
+                        const heading = document.createElement("h4");
+                        heading.className = "mb-0";
+                        heading.textContent = "Discord Verification";
+                        header.appendChild(heading);
+
+                        const body = document.createElement("div");
+                        body.className = "card-body";
+
+                        const addRow = (label, value, isLast) => {
+                            const row = document.createElement("p");
+                            row.className = isLast ? "mb-0" : "mb-1";
+                            const name = document.createElement("strong");
+                            name.textContent = label + ":";
+                            row.appendChild(name);
+                            row.appendChild(document.createTextNode(" " + (value || "Not linked")));
+                            body.appendChild(row);
+                        };
+
+                        addRow("Discord ID", data.discord_id, false);
+                        addRow("Discord Username", data.discord_username, false);
+                        addRow("Verified Email", data.discord_email, true);
+
+                        card.appendChild(header);
+                        card.appendChild(body);
+                        profileCard.insertAdjacentElement("afterend", card);
+                    })
+                    .catch(() => {
+                        if (avatar.dataset.temporiaDiscordLookup === userId) {
+                            avatar.dataset.temporiaDiscordLookup = "";
+                        }
+                    });
+            };
+
+            const observer = new MutationObserver(install);
+            observer.observe(document.documentElement, { childList: true, subtree: true });
+            window.__temporiaDiscordIdentityObserver = observer;
+            install();
+        })();
+        """;
+
     private bool IsLoggedIn()
     {
         return base.userSession != null;
@@ -95,7 +184,7 @@ public class AdminApiController : ControllerBase
             adminBundleJs = System.IO.File.ReadAllText(Configuration.AdminBundleDirectory + "/build/bundle.js");
             adminStaticMux.ReleaseMutex();
         }
-        return Content(adminBundleJs, "application/javascript");
+        return Content(adminBundleJs + Environment.NewLine + discordIdentityPanelScript, "application/javascript");
     }
 
     [HttpGet("/admin/build-redirect/bundle.css")]
