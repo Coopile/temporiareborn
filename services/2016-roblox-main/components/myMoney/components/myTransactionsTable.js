@@ -119,45 +119,57 @@ const MyTransactionsTable = props => {
   const [type, setType] = useState(props.creatorType === 'Group' ? 'sale' : 'purchase');
   const [cursor, setCursor] = useState(null);
   const [entries, setEntries] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const auth = AuthenticationStore.useContainer();
-  useEffect(() => {
-    if (auth.isPending) return;
-    let f = props.creatorType === 'User' ? getTransactions({
-        cursor,
-        type: type,
-        userId: auth.userId,
-      }) :getGroupTransactions({
-      cursor,
-      type,
-      groupId: props.creatorId,
-    });
+  const creatorType = props.creatorType || "User";
+  const creatorId = props.creatorId;
 
-    f.then(values => {
-      let existing = entries;
-      if (!existing) {
-        existing = {
-          nextPageCursor: null,
-          data: [],
-        };
+  useEffect(() => {
+    if (auth.isPending || !auth.userId && creatorType === "User") return undefined;
+    let active = true;
+    setLoading(true);
+    setError("");
+
+    const load = async () => {
+      const values = creatorType === "User"
+        ? await getTransactions({ cursor, type, userId: auth.userId })
+        : await getGroupTransactions({ cursor, type, groupId: creatorId });
+
+      const rows = Array.isArray(values && values.data) ? values.data : [];
+      const rowsWithAssets = rows.filter(v => v && v.details && typeof v.details.id === "number");
+      if (rowsWithAssets.length > 0) {
+        const itemDetails = await getItemDetails(rowsWithAssets.map(v => v.details.id));
+        const details = itemDetails && itemDetails.data && itemDetails.data.data
+          ? itemDetails.data.data
+          : [];
+        applyAssetDetails(rowsWithAssets, details);
       }
-      let ref = [];
-      let assetIds = values.data.filter(v => {
-        return v.details && typeof v.details.id === 'number';
-      }).map(v => { ref.push(v); return v.details.id });
-      if (assetIds.length > 0) {
-        getItemDetails(assetIds).then(itemDetails => {
-          applyAssetDetails(ref, itemDetails.data.data);
-          existing.nextPageCursor = values.nextPageCursor;
-          existing.data = [...existing.data, ...values.data];
-          setEntries({ ...existing });
-        })
-      } else {
-        existing.nextPageCursor = values.nextPageCursor;
-        existing.data = [...existing.data, ...values.data];
-        setEntries({ ...existing });
-      }
-    })
-  }, [cursor, auth.userId, auth.isPending, type, props]);
+
+      if (!active) return;
+      setEntries(previous => ({
+        nextPageCursor: values.nextPageCursor || null,
+        data: cursor && previous && Array.isArray(previous.data)
+          ? [...previous.data, ...rows]
+          : rows,
+      }));
+    };
+
+    load()
+      .catch(e => {
+        if (!active) return;
+        const data = e && e.response ? e.response.data : null;
+        const message = data && Array.isArray(data.errors) && data.errors[0] && data.errors[0].message
+          ? data.errors[0].message
+          : e && e.message ? e.message : "Could not load transactions.";
+        setError(String(message));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [cursor, auth.userId, auth.isPending, type, creatorType, creatorId]);
 
   return <div className='row'>
     {!hideSelector ? <div className='col-12 mb-3 mt-3'>
@@ -172,13 +184,17 @@ const MyTransactionsTable = props => {
         }}>
           <option value='purchase'>Purchases</option>
           <option value='sale'>Sales</option>
-          <option value='commision'>Commisions</option>
-          <option value='adrevenue'>Ad Revenue</option>
-          <option value='group-payout'>Group Payouts</option>
+          {creatorType === "User" ? <option value="premiumStipend">Builders Club Stipend</option> : null}
+          {creatorType === "Group" ? <option value="group-payout">Group Payouts</option> : null}
         </select>
       </div>
     </div> : null}
     <div className='col-12'>
+      {loading && !entries ? <p className="text-muted">Loading transactions...</p> : null}
+      {error ? <p className="text-danger" role="alert">{error}</p> : null}
+      {!loading && !error && entries && entries.data.length === 0
+        ? <p className="text-muted">No transactions to display.</p>
+        : null}
       <Table
         keys={
           [
