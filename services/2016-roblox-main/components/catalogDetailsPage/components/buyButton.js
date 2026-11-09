@@ -103,14 +103,19 @@ const BuyAction = props => {
   const isOwned = store.ownedCopies.length !== 0;
   const showPriceText = store.details.isForSale;
   const isResaleItem = store.isResellable;
-  const isDisabled = !store.isResellable && !store.details.isForSale ||
+  const isOwnListing = !!productInfo &&
+    Number(productInfo.sellerId) === Number(authenticationStore.userId);
+  const isDisabled = (!store.isResellable && !store.details.isForSale) ||
     (isOwned && !store.isResellable) ||
-    (store.isResellable && !productInfo ||
-      store.isResellable && productInfo.sellerId === authenticationStore.userId
-    );
-  const isFree = !isDisabled && store.details.price === 0;
+    (store.isResellable && !productInfo) ||
+    isOwnListing;
+  const isFree = !isDisabled && currency === 1 && store.details.price === 0;
 
-  const tooltipTitle = isOwned ? 'You already own this item.' : 'This item is not for sale';
+  const tooltipTitle = isOwned
+    ? 'You already own this item.'
+    : isOwnListing
+      ? 'You cannot buy your own item.'
+      : 'This item is not for sale';
   const actionBuyText = (() => {
       if (isFree && !isResaleItem)
         return 'Take One';
