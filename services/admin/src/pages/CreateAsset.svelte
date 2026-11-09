@@ -4,6 +4,21 @@
 	import { navigate } from "svelte-routing";
 	import Main from "../components/templates/Main.svelte";
 	import request from "../lib/request";
+
+	const getUploadErrorMessage = (error: any): string => {
+		const data = error && error.response ? error.response.data : null;
+		if (typeof data === "string" && data.trim()) return data.trim().slice(0, 1200);
+		if (data && Array.isArray(data.errors) && data.errors.length) {
+			const first = data.errors[0];
+			if (first && (first.message || first.title || first.code)) {
+				return String(first.message || first.title || first.code);
+			}
+		}
+		if (data && (data.message || data.title || data.error)) {
+			return String(data.message || data.title || data.error);
+		}
+		return error && error.message ? String(error.message) : "Item creation failed. Please try again.";
+	};
 	let disabled = false;
 	let errorMessage: string | undefined;
 	import * as rank from "../stores/rank";
@@ -38,7 +53,7 @@
 		</div>
 		<div class="col-6">
 			<label for="assettype">Type</label>
-			<select class="form-control" bind:value={assetTypeId}>
+			<select class="form-control" id="assettype" bind:value={assetTypeId}>
 				<option value="" disabled>Select an asset type</option>
 				{#await request.get("/asset/types") then data}
 					{#each Object.getOwnPropertyNames(data.data) as element}
@@ -179,7 +194,7 @@
 							window.location.href = `/catalog/${d.data.assetId}/--`;
 						})
 						.catch((e) => {
-							errorMessage = e.message;
+							errorMessage = getUploadErrorMessage(e);
 						})
 						.finally(() => {
 							disabled = false;
