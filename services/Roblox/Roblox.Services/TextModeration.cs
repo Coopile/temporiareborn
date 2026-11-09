@@ -35,6 +35,14 @@ public static class TextModeration
         "porn", "hentai", "rape", "hitler"
     };
 
+    // Also recognize words spaced or punctuated between letters (for example, "s h i t").
+    private static readonly Regex[] FlexibleBlockedPatterns = BlockedTerms.Select(term =>
+        new Regex(
+            @"(?<![\p{L}\p{N}])" +
+            string.Join(@"[\p{P}\p{S}\s]{0,2}", term.Select(c => Regex.Escape(c.ToString()))) +
+            @"(?![\p{L}\p{N}])",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase)).ToArray();
+
     private static string Normalize(string value)
     {
         var input = value.ToLowerInvariant()
@@ -64,19 +72,23 @@ public static class TextModeration
         if (string.IsNullOrEmpty(value))
             return value ?? string.Empty;
 
-        var matches = TokenRegex.Matches(value);
-        if (matches.Count == 0)
-            return value;
+        var taggedValue = value;
+        foreach (var pattern in FlexibleBlockedPatterns)
+            taggedValue = pattern.Replace(taggedValue, "####");
 
-        var result = new StringBuilder(value.Length);
+        var matches = TokenRegex.Matches(taggedValue);
+        if (matches.Count == 0)
+            return taggedValue;
+
+        var result = new StringBuilder(taggedValue.Length);
         var cursor = 0;
         foreach (Match match in matches)
         {
-            result.Append(value, cursor, match.Index - cursor);
+            result.Append(taggedValue, cursor, match.Index - cursor);
             result.Append(IsBlockedToken(match.Value) ? "####" : match.Value);
             cursor = match.Index + match.Length;
         }
-        result.Append(value, cursor, value.Length - cursor);
+        result.Append(taggedValue, cursor, taggedValue.Length - cursor);
         return result.ToString();
     }
 
