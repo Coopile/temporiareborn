@@ -18,7 +18,6 @@ import SaleHistory from "./components/saleHistory";
 import SellItemModal from "./components/sellItemModal";
 import CatalogDetailsPage from "./stores/catalogDetailsPage";
 import AdBanner from "../ad/adBanner";
-import AdSkyscraper from "../ad/adSkyscraper";
 import { addOrRemoveFromCollections } from "../../services/catalog";
 import { getCollections } from "../../services/inventory";
 import getFlag from "../../lib/getFlag";
