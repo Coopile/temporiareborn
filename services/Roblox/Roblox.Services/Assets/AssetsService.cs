@@ -20,6 +20,7 @@ using Roblox.Services.App.FeatureFlags;
 using Roblox.Services.DbModels;
 using Roblox.Services.Exceptions;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Processing;
 using AssetId = Roblox.Dto.Assets.AssetId;
 using MultiGetEntry = Roblox.Dto.Assets.MultiGetEntry;
 using Type = Roblox.Models.Assets.Type;
@@ -579,10 +580,28 @@ public class AssetsService : ServiceBase, IService
     private async Task CreateRawImageThumbnail(long assetId, CancellationToken? cancellationToken = null)
     {
         var latestVersion = await GetLatestAssetVersion(assetId);
-        if (latestVersion.contentUrl == null)
+        if (string.IsNullOrWhiteSpace(latestVersion.contentUrl))
             throw new Exception("Latest asset version has no contentUrl");
-        var thumbnailToUse = await GetAssetContent(latestVersion.contentUrl);
-        var key = await UploadAssetContent(thumbnailToUse, Configuration.ThumbnailsDirectory, "png");
+
+        var token = cancellationToken ?? CancellationToken.None;
+        await using var originalImage = await GetAssetContent(latestVersion.contentUrl);
+        using var image = await Image.LoadAsync(originalImage, token);
+
+        // Decals and image assets are already image files. Generate their preview
+        // directly with ImageSharp so they do not depend on the RCC thumbnail service.
+        image.Mutate(context => context
+            .AutoOrient()
+            .Resize(new ResizeOptions
+            {
+                Size = new Size(420, 420),
+                Mode = ResizeMode.Max,
+            }));
+
+        await using var thumbnailStream = new MemoryStream();
+        await image.SaveAsPngAsync(thumbnailStream, token);
+        thumbnailStream.Position = 0;
+
+        var key = await UploadAssetContent(thumbnailStream, Configuration.ThumbnailsDirectory, "png");
         await InsertOrReplaceThumbnail(assetId, latestVersion.assetVersionId, key,
             ModerationStatus.AwaitingApproval);
     }
@@ -629,6 +648,8 @@ public class AssetsService : ServiceBase, IService
         {
             case Models.Assets.Type.Image:
             case Models.Assets.Type.Decal:
+                thumbRequests.Add(CreateRawImageThumbnail(assetId, cancellationToken));
+                break;
             case Models.Assets.Type.Face:
                 thumbRequests.Add(CreateAssetTextureThumbnail(assetId, assetType, cancellationToken));
                 break;
