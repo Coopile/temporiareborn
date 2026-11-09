@@ -520,6 +520,9 @@ public class UsersService : ServiceBase, IService
 
     public async Task SetUserStatus(long userId, string? newStatus)
     {
+        if (!string.IsNullOrWhiteSpace(newStatus))
+            newStatus = TextModeration.TagText(newStatus.Trim());
+
         var currentStatus = await GetUserStatus(userId);
         if (currentStatus.status == newStatus) return;
         if (string.IsNullOrWhiteSpace(newStatus))
@@ -532,7 +535,9 @@ public class UsersService : ServiceBase, IService
         {
             // Validation on non-null status
             if (newStatus.Length > 255) throw new StatusTooLongException();
-            if (newStatus.Length <= 3) throw new StatusTooLongException();
+            if (newStatus.Length <= 3 &&
+                !string.Equals(newStatus, "ass", StringComparison.OrdinalIgnoreCase))
+                throw new StatusTooShortException();
         }
 
         await InsertAsync("user_status", new
@@ -544,6 +549,7 @@ public class UsersService : ServiceBase, IService
 
     public async Task SetUserDescription(long userId, string newDescription)
     {
+        newDescription = TextModeration.TagText(newDescription);
         await db.ExecuteAsync("UPDATE \"user\" SET description = :description WHERE id = :id", new
         {
             id = userId,

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { createContainer } from "unstated-next";
-import getFlag from "../../../lib/getFlag";
 import { getFollowersCount, getFollowingsCount, getFriends, getFriendStatus, isAuthenticatedUserFollowingUserId } from "../../../services/friends";
 import { getUserGames } from "../../../services/games";
 import { getUserGroups } from "../../../services/groups";
@@ -57,11 +56,9 @@ const UserProfileStore = createContainer(() => {
     getPreviousUsernames({ userId }).then(value => {
       if (active) setPreviousNames(value);
     }).catch(() => {});
-    if (getFlag('userProfileUserStatusEnabled', false)) {
-      getUserStatus({ userId }).then(value => {
-        if (active) setStatus(value);
-      }).catch(() => {});
-    }
+    getUserStatus({ userId }).then(value => {
+      if (active) setStatus(value);
+    }).catch(() => {});
     getFollowersCount({ userId }).then(value => {
       if (active) setFollowersCount(value);
     }).catch(() => {});

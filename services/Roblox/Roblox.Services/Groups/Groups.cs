@@ -447,6 +447,7 @@ public class GroupsService : ServiceBase, IService
     
     public async Task<WallEntry> CreateWallPost(long groupId, long userId, string body)
     {
+        body = TextModeration.TagText(body);
         if (await IsFloodCheckedForWallPost(groupId, userId))
             throw new CooldownException();
         
@@ -593,6 +594,7 @@ public class GroupsService : ServiceBase, IService
     
     public async Task<StatusEntry> SetGroupStatus(long groupId, long userId, string status)
     {
+        status = TextModeration.TagText(status);
         // floodcheck
         var latestPost = await GetShoutsByUserAndGroup(groupId, userId);
         if (latestPost >= 1)
@@ -1370,10 +1372,12 @@ public class GroupsService : ServiceBase, IService
     }
 
     private static readonly Regex NameValidationRegex = new("[a-zA-Z0-9]+");
-    private static readonly Regex RudimentaryTextFilter = new("https?\\:\\/\\/|fuck|nigga|nigger|dick|cock|bitch");
+    private static readonly Regex RudimentaryTextFilter = new("https?\\:\\/\\/");
     
     public async Task<GroupCreationResponse> CreateGroup(string name, string description, Stream iconStream, long userId)
     {
+        name = TextModeration.TagText(name);
+        description = TextModeration.TagText(description);
         var nameValidationResult = NameValidationRegex.Match(name);
         if (nameValidationResult.Value.Length == 0 || name.Length > 50 || name.StartsWith("%") || name.EndsWith("%") || name.StartsWith(" ") || name.EndsWith(" "))
             throw new ArgumentException("The name is invalid");

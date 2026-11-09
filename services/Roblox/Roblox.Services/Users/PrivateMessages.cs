@@ -115,6 +115,9 @@ public class PrivateMessagesService : ServiceBase, IService
         if (subject.Length > 63)
             throw new ArgumentException("Please shorten your subject to 64 characters or less and try again.");
 
+        realSubject = TextModeration.TagText(realSubject);
+        realBody = TextModeration.TagText(realBody);
+
         await InsertAsync("user_message", new
         {
             user_id_to = recipientUserId,

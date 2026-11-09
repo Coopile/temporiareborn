@@ -794,7 +794,9 @@ public class AssetsService : ServiceBase, IService
         Models.Assets.Genre genre, Models.Assets.ModerationStatus moderationStatus, DateTime? createdAt = null,
         DateTime? updatedAt = null, long? robloxAssetId = 0, bool disableRender = false, long? contentId = null, long? assetIdOverride = null)
     {
-        // Validation
+        // Tag user-provided catalog text before validation and persistence.
+        name = TextModeration.TagText(name);
+        description = TextModeration.TagText(description);
         ValidateNameAndDescription(name, description);
 
         string? contentKey = null;
@@ -998,6 +1000,7 @@ public class AssetsService : ServiceBase, IService
 
     public async Task UpdateAssetMarketInfoName(long assetId, string productName)
     {
+        productName = TextModeration.TagText(productName);
         await UpdateAsync("asset", assetId, new
         {
             name = productName
@@ -1006,6 +1009,7 @@ public class AssetsService : ServiceBase, IService
 
     public async Task UpdateAssetMarketDescriptionInfo(long assetId, string _description)
     {
+        _description = TextModeration.TagText(_description);
         await UpdateAsync("asset", assetId, new
         {
             description = _description
@@ -1467,6 +1471,8 @@ WHERE asset_type = :asset_type AND asset.id < :id AND NOT asset.is_18_plus ORDER
     public async Task UpdateAsset(long assetId, string? description, string name, Genre genre,
         bool isCopyingAllowed, bool areCommentsAllowed)
     {
+        name = TextModeration.TagText(name);
+        description = TextModeration.TagText(description);
         ValidateNameAndDescription(name, description);
 
         await UpdateAsync("asset", assetId, new
@@ -1677,6 +1683,7 @@ WHERE asset_type = :asset_type AND asset.id < :id AND NOT asset.is_18_plus ORDER
 
     public async Task AddComment(long assetId, long userId, string comment)
     {
+        comment = TextModeration.TagText(comment);
         if (string.IsNullOrWhiteSpace(comment))
             throw new ArgumentException("Comment is null or empty");
         if (!IsCommentValid(comment))

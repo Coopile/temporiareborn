@@ -426,6 +426,8 @@ public class ForumsService : ServiceBase
     public async Task<long> CreateThread(long contextUserId,  string ipHash, long subCategoryId, string subject, string body)
     {
         FeatureFlags.FeatureCheck(FeatureFlag.ForumsEnabled, FeatureFlag.ForumPostingEnabled);
+        subject = TextModeration.TagText(subject);
+        body = TextModeration.TagText(body);
         if (!IsBodyValid(body))
             throw new RobloxException(400, 0, "Invalid body");
         
@@ -456,6 +458,7 @@ public class ForumsService : ServiceBase
     public async Task ReplyToPost(long postId, long contextUserId, string ipHash, string body)
     {
         FeatureFlags.FeatureCheck(FeatureFlag.ForumsEnabled, FeatureFlag.ForumPostingEnabled);
+        body = TextModeration.TagText(body);
         if (!IsBodyValid(body))
             throw new RobloxException(400, 0, "Invalid body");
         

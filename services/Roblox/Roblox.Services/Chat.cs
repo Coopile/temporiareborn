@@ -356,6 +356,8 @@ public class ChatService : ServiceBase, IService
         if (message.Length > 255)
             throw new RobloxException(400, 0, "Message is too long.");
 
+        message = TextModeration.TagText(message);
+
         // Permissions
         if (!await IsUserInConversation(conversationId, userId))
             throw new RobloxException(403, 3,

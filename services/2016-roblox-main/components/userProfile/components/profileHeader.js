@@ -60,6 +60,8 @@ const ProfileHeader = props => {
   const [dropdownOptions, setDropdownOptions] = useState(null);
   const [editStatus, setEditStatus] = useState(false);
   const [status, setStatus] = useState(null);
+  const [isSavingStatus, setIsSavingStatus] = useState(false);
+  const [statusError, setStatusError] = useState(null);
   const [bcLevel, setBcLevel] = useState(0);
 
   useEffect(() => {
@@ -179,17 +181,25 @@ const ProfileHeader = props => {
               </div></h2>
               {editStatus ? <div>
                   <input ref={statusInput} type='text' className={s.updateStatusInput} maxLength={255} defaultValue={store.status?.status || ''}/>
-                  <p className={s.updateStatusButton} onClick={() => {
-                    let v = statusInput.current.value;
-                    store.setStatus({
-                      status: v,
-                    });
-                    setEditStatus(false);
-                    updateStatus({
-                      newStatus: v,
-                      userId: auth.userId,
-                    })
-                  }}>Update Status</p>
+                  <p className={s.updateStatusButton} onClick={async () => {
+                    if (isSavingStatus) return;
+                    const v = statusInput.current?.value ?? '';
+                    setIsSavingStatus(true);
+                    setStatusError(null);
+                    try {
+                      const savedStatus = await updateStatus({
+                        newStatus: v,
+                        userId: auth.userId,
+                      });
+                      store.setStatus(savedStatus);
+                      setEditStatus(false);
+                    } catch (error) {
+                      setStatusError("Couldn't save your status. Please try again.");
+                    } finally {
+                      setIsSavingStatus(false);
+                    }
+                  }}>{isSavingStatus ? 'Saving…' : 'Update Status'}</p>
+                  {statusError && <p role='alert'>{statusError}</p>}
               </div> : (!store.status || !store.status.status) ? <p>&emsp;</p> : <p className={s.userStatus}>&quot;{store.status.status}&quot;</p>
               }
               <div className='row'>

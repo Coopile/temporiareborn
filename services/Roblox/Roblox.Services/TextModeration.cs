@@ -4,15 +4,33 @@ using System.Text.RegularExpressions;
 namespace Roblox.Services;
 
 /// <summary>
-/// Shared server-side text safety checks for user-generated content.
-/// This is a baseline filter; user reports and moderator review are still needed.
+/// Shared server-side text tagging for user-generated content.
+/// Matched terms are replaced before content is saved or broadcast.
 /// </summary>
 public static class TextModeration
 {
-    private static readonly string[] BlockedTerms =
+    // Match complete words, including common punctuation-based obfuscation such as s.h.i.t.
+    private static readonly Regex TokenRegex = new(
+        @"[\p{L}\p{N}]+(?:[^\p{L}\p{N}\s][\p{L}\p{N}]+)*",
+        RegexOptions.Compiled);
+
+    private static readonly HashSet<string> AllowedTerms = new(StringComparer.Ordinal)
     {
-        "fuck", "shit", "bitch", "bastard", "asshole", "motherfucker",
-        "cunt", "dick", "cock", "piss", "slut", "whore",
+        "ass",
+        "fuck",
+        "badass",
+    };
+
+    // Exact normalized tokens and common variants. Keep this list conservative to avoid
+    // accidental matches inside unrelated words.
+    private static readonly HashSet<string> BlockedTerms = new(StringComparer.Ordinal)
+    {
+        "shit", "shits", "shitty", "bullshit",
+        "bitch", "bitches", "bitchy", "bastard", "bastards",
+        "asshole", "assholes", "motherfucker", "motherfuckers",
+        "fucker", "fuckers", "fucking", "fucked", "fucks",
+        "cunt", "cunts", "dick", "dicks", "cock", "cocks",
+        "piss", "pissed", "pissy", "slut", "sluts", "whore", "whores",
         "nigger", "nigga", "kike", "faggot", "fag", "tranny", "dyke",
         "porn", "hentai", "rape", "hitler"
     };
@@ -30,27 +48,42 @@ public static class TextModeration
         return Regex.Replace(builder.ToString(), @"(.)\1{2,}", "$1$1");
     }
 
+    private static bool IsBlockedToken(string value)
+    {
+        var normalized = Normalize(value);
+        if (AllowedTerms.Contains(normalized))
+            return false;
+        return BlockedTerms.Contains(normalized);
+    }
+
+    /// <summary>
+    /// Replaces blocked words with #### while preserving the rest of the text.
+    /// </summary>
+    public static string TagText(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return value ?? string.Empty;
+
+        var matches = TokenRegex.Matches(value);
+        if (matches.Count == 0)
+            return value;
+
+        var result = new StringBuilder(value.Length);
+        var cursor = 0;
+        foreach (Match match in matches)
+        {
+            result.Append(value, cursor, match.Index - cursor);
+            result.Append(IsBlockedToken(match.Value) ? "####" : match.Value);
+            cursor = match.Index + match.Length;
+        }
+        result.Append(value, cursor, value.Length - cursor);
+        return result.ToString();
+    }
+
     public static bool ContainsBlockedText(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
             return false;
-
-        var normalized = Normalize(value);
-        foreach (var term in BlockedTerms)
-        {
-            // Avoid short-word false positives by requiring token boundaries
-            // for terms shorter than five characters.
-            if (term.Length < 5)
-            {
-                var tokens = Regex.Split(value.ToLowerInvariant(), @"[^a-z0-9]+");
-                if (tokens.Any(token => Normalize(token) == term))
-                    return true;
-            }
-            else if (normalized.Contains(term, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-        return false;
+        return !string.Equals(TagText(value), value, StringComparison.Ordinal);
     }
 }

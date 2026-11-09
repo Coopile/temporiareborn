@@ -15,10 +15,12 @@ export const getUserStatus = ({ userId }) => {
   return request('GET', baseUrl + '/v1/users/' + userId + '/status').then(d => d.data)
 }
 
-export const updateStatus = ({ newStatus, userId }) => {
-  return request('PATCH', getFullUrl('users', '/v1/users/' + userId + '/status'), {
+export const updateStatus = async ({ newStatus, userId }) => {
+  await request('PATCH', getFullUrl('users', '/v1/users/' + userId + '/status'), {
     status: newStatus,
-  }).then(d => d.data)
+  });
+  // Read back the saved server value so the profile shows the canonical status.
+  return await getUserStatus({ userId });
 }
 
 export const getPreviousUsernames = async ({ userId }) => {
