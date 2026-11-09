@@ -55,7 +55,8 @@ const ModalDescription = props => {
         </p>;
     case 'PURCHASE_ERROR':
       return <p className={s.purchaseText}>
-        An error ocurred purchasing this item. You have not been charged.
+        The purchase could not be completed. You have not been charged.
+        {modalStore.purchaseErrorMessage ? <span className="d-block mt-2 fw-normal">{modalStore.purchaseErrorMessage}</span> : null}
       </p>;
     default:
       return null;
@@ -108,7 +109,7 @@ const ModalButtons = props => {
         <div className='col-6 pe-0 offset-1'>
           <ActionButton className={s.buyButton} label='Purchase ROBUX' onClick={() => {
             modalStore.closePurchaseModal();
-            window.location.href = '/'
+            window.location.href = '/robux.aspx'
           }}/>
         </div>
         <div className='col-4'>
