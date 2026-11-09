@@ -43,11 +43,11 @@ public class EconomyControllerV2 : ControllerBase
     {
         var offset = cursor != null ? int.Parse(cursor) : 0;
         if (limit is > 100 or < 1) limit = 10;
-        PurchaseType? typeId = transactionType?.ToLower() switch
+        PurchaseType? typeId = transactionType?.Trim().ToLowerInvariant() switch
         {
             "sale" => PurchaseType.Sale,
             "purchase" => PurchaseType.Purchase,
-            "premiumStipend" => PurchaseType.BuildersClubStipend,
+            "premiumstipend" => PurchaseType.BuildersClubStipend,
             "group-payout" => PurchaseType.GroupPayouts,
             "grouppayout" => PurchaseType.GroupPayouts,
             "grouppayouts" => PurchaseType.GroupPayouts,
@@ -66,9 +66,17 @@ public class EconomyControllerV2 : ControllerBase
             previousPageCursor = offset >= limit ? (offset - limit).ToString() : null,
             data = listOfTransGenders.Select(c =>
             {
-                dynamic details;
+                dynamic? details;
                 string? typeOverride = null;
-                if (c.subType is TransactionSubType.ItemPurchase or TransactionSubType.ItemResale
+                if (c.type == PurchaseType.BuildersClubStipend)
+                {
+                    details = new
+                    {
+                        name = "Builders Club Stipend",
+                        type = "RobloxProduct",
+                    };
+                }
+                else if (c.subType is TransactionSubType.ItemPurchase or TransactionSubType.ItemResale
                     or TransactionSubType.ItemResalePurchase or TransactionSubType.ItemSale)
                 {
                     details = new
