@@ -5,7 +5,12 @@ const examplePath = path.join(__dirname, 'config.example.json');
 const sourcePath = fs.existsSync(configPath) ? configPath : examplePath;
 const config = JSON.parse(fs.readFileSync(sourcePath, 'utf8'));
 const configuredBackend = process.env.BACKEND_URL || process.env.TEMPORIA_BACKEND_URL || config.publicRuntimeConfig?.backend?.baseUrl || 'http://localhost:5000';
-const backendUrl = String(configuredBackend).trim().replace(/\/+$/, '');
+// Render build variables have occasionally been entered as "https:/host".
+ // Normalize the URL scheme before Next.js validates rewrite destinations.
+const backendUrl = String(configuredBackend)
+  .trim()
+  .replace(/^(https?):\/*/i, '$1://')
+  .replace(/\/+$/, '');
 const parsedBackendUrl = new URL(backendUrl);
 if (!['http:', 'https:'].includes(parsedBackendUrl.protocol) || !parsedBackendUrl.hostname) {
   throw new Error('BACKEND_URL or TEMPORIA_BACKEND_URL must be a valid http:// or https:// backend URL');
