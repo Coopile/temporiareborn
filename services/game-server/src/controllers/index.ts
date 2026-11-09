@@ -167,15 +167,19 @@ export default class CommandHandler extends StdExceptions {
 	}
 
 	private onStartup() {
+		// The shell cleanup script is Linux/Docker-only. On Windows the host
+		// launches the checked-in RCCService.exe directly and must not try sudo.
+		if (os.platform() === 'win32' || !dockerEnabled) {
+			console.log('[info] skipping Linux RCC cleanup; using the local RCC executable');
+			return;
+		}
+
 		const rccStopPath = path.join(__dirname, '../../stop-all-rcc.sh');
-		// On startup, we need to kill any running RCC instances - they're probably leftover from a server crash or something.
 		try {
-			let stopRequest = cp.spawnSync('/usr/bin/sudo', [
-				rccStopPath
-			]);
-			console.log('[info] result for stopping rcc',stopRequest.stdout.toString(),stopRequest.status, stopRequest.stderr.toString());
+			const stopRequest = cp.spawnSync('/usr/bin/sudo', [rccStopPath]);
+			console.log('[info] result for stopping rcc', stopRequest.stdout.toString(), stopRequest.status, stopRequest.stderr.toString());
 		}catch(e) {
-			console.log('[error] error in OnStartup - could not shut down existing RCC instances (probably not fatal):',e);
+			console.log('[error] error in OnStartup - could not shut down existing RCC instances (probably not fatal):', e);
 		}
 	}
 
