@@ -65,12 +65,34 @@ public class AdminApiController : ControllerBase
     // is rebuilt from the Svelte source.
     private const string discordIdentityPanelScript = """
         (() => {
+            const installAssetUploadHints = () => {
+                if (!/^\\/admin\\/asset\\/create\\/?$/.test(window.location.pathname)) return;
+
+                const typeSelect = document.getElementById("assettype");
+                const fileInput = document.getElementById("rbxm");
+                const fileLabel = document.querySelector('label[for="rbxm"]');
+                if (!typeSelect || !fileInput || !fileLabel) return;
+
+                const updateHint = () => {
+                    const isImage = typeSelect.value === "1" || typeSelect.value === "13";
+                    fileLabel.textContent = isImage ? "PNG or JPG image file" : ".RBXM File";
+                    fileInput.accept = isImage ? "image/png,image/jpeg,.png,.jpg,.jpeg" : ".rbxm,.rbxmx";
+                };
+
+                if (typeSelect.dataset.temporiaAssetTypeHint !== "1") {
+                    typeSelect.addEventListener("change", updateHint);
+                    typeSelect.dataset.temporiaAssetTypeHint = "1";
+                }
+                updateHint();
+            };
+
             const getUserId = () => {
                 const match = window.location.pathname.match(/^\/admin\/manage-user\/(\d+)(?:\/|$)/);
                 return match ? match[1] : null;
             };
 
             const install = () => {
+                installAssetUploadHints();
                 const userId = getUserId();
                 if (!userId) return;
 
