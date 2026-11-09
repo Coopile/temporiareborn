@@ -57,11 +57,7 @@ const AuthenticationStore = createContainer(() => {
       }
       heartbeatRunning = true;
       // Authenticated requests refresh the server-side online_at timestamp.
-      getMyInfo().then(result => {
-        if (active && result && result.id === userId) {
-          setUsername(result.name || username);
-        }
-      }).catch(() => {}).finally(() => {
+      getMyInfo().catch(() => {}).finally(() => {
         heartbeatRunning = false;
       });
     };
