@@ -174,17 +174,33 @@ public class AdminApiController : ControllerBase
     };
 
     let installScheduled = false;
-    const observer = new MutationObserver(() => {
+    const scheduleInstall = () => {
         if (installScheduled) return;
         installScheduled = true;
-        window.requestAnimationFrame(() => {
+        window.setTimeout(() => {
             installScheduled = false;
             install();
-        });
-    });
-    observer.observe(document.documentElement, { childList: true, subtree: true });
-    window.__temporiaDiscordIdentityObserver = observer;
+        }, 60);
+    };
+
+    // Admin is a single-page Svelte app. Listen to route changes instead of
+    // watching every DOM mutation across the entire page; the broad observer
+    // caused needless work while the create-item form was updating.
+    if (!window.__temporiaAdminRouteHooked) {
+        window.__temporiaAdminRouteHooked = true;
+        const originalPushState = window.history.pushState;
+        window.history.pushState = function () {
+            const result = originalPushState.apply(this, arguments);
+            scheduleInstall();
+            return result;
+        };
+        window.addEventListener("popstate", scheduleInstall);
+        window.addEventListener("hashchange", scheduleInstall);
+    }
+
     install();
+    window.setTimeout(scheduleInstall, 180);
+    window.setTimeout(scheduleInstall, 650);
 })();";
 
     private bool IsLoggedIn()
