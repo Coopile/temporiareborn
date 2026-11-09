@@ -105,23 +105,23 @@ public class EconomyControllerV1 : ControllerBase
         var itemData = await services.assets.GetAssetCatalogInfo(assetId);
         // Confirm item is limited
         if (!itemData.itemRestrictions.Contains("Limited") && !itemData.itemRestrictions.Contains("LimitedUnique"))
-            throw new Exception("Cannot purchase non-limited and non limited-unique item");
+            throw new BadRequestException(0, "This item is not a limited item and cannot be resold.");
         // If item is still for sale, it cannot be re-sold/purchased yet
         if (itemData.isForSale)
-            throw new Exception("Item is still for sale");
+            throw new BadRequestException(0, "This item is still on sale and cannot be purchased from a reseller.");
         // If the price of the item does not match the price the requester expected, inform them the price changed
         if (userAsset.price == 0 || userAsset.price != request.expectedPrice)
-            throw new Exception("Price has changed");
+            throw new BadRequestException(0, "The reseller price has changed. Refresh the item and try again.");
         // If the seller has changed, inform them the seller changed.
         // I'm not really sure how useful this is, but it's what Roblox does, so I'll leave it
         if (userAsset.userId != request.expectedSellerId)
-            throw new Exception("Seller has changed");
+            throw new BadRequestException(0, "The seller has changed. Refresh the item and try again.");
         // Check if buyer has enough currency
         // Accuracy is not too important since this is re-checked anyway
         var buyerCurrency = await services.economy.GetUserRobux(safeUserSession.userId);
         // If user does not have enough money, they can't buy the item!
         if (buyerCurrency < userAsset.price)
-            throw new BadRequestException(0, "BadRequest");
+            throw new BadRequestException(0, "You do not have enough Robux to purchase this listing.");
         // All validation logic seems to be complete. Let's do the actual transaction.
         await services.users.PurchaseResellableItem(safeUserSession.userId, userAsset.userAssetId);
     }
