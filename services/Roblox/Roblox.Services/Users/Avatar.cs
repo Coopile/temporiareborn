@@ -567,31 +567,53 @@ public class AvatarService : ServiceBase, IService
         // We have to call render library now.
         // Set image urls to null:
         await UpdateUserAvatarImages(userId, null, null);
-        // This Render deployment intentionally uses placeholder avatar images.
-        // Do not attempt to launch the legacy RCCService process when its executable
-        // is not installed in the backend image.
-        if (string.IsNullOrWhiteSpace(RenderingHandler.RccServicePath) ||
-            !File.Exists(Path.Combine(RenderingHandler.RccServicePath, "RCCService.exe")))
-        {
-            Console.WriteLine($"[AvatarPlaceholder] RCC rendering is disabled; skipped avatar thumbnail generation for user {userId}.");
-            return;
-        }
-
-        // Create request
+        // Render avatars through the authenticated PC RCC worker.
         var extendedAssetDetails = await assets.MultiGetInfoById(assetIds);
-        // Sane timeout of 2 minutes. If a render takes longer than this, something's probably broken
+        var renderRequest = new AvatarData
+        {
+            userId = userId,
+            playerAvatarType = "R6",
+            assets = extendedAssetDetails.Select(item => new AvatarAssetEntry
+            {
+                id = item.id,
+                assetType = new AvatarAssetTypeEntry
+                {
+                    id = (int)item.assetType,
+                },
+            }).ToList(),
+            bodyColors = new AvatarBodyColors
+            {
+                headColorId = colors.headColorId,
+                torsoColorId = colors.torsoColorId,
+                leftArmColorId = colors.leftArmColorId,
+                rightArmColorId = colors.rightArmColorId,
+                leftLegColorId = colors.leftLegColorId,
+                rightLegColorId = colors.rightLegColorId,
+            },
+        };
+
         using var cancellation = new CancellationTokenSource();
         cancellation.CancelAfter(TimeSpan.FromMinutes(2));
-        // Make both requests at once
-        var tasks = new List<Task<string>>()
+        var tasks = new List<Task<Stream>>
         {
-            RenderingHandler.RequestHeadshotThumbnail(userId, 20),
-            RenderingHandler.RequestPlayerThumbnail(userId, 20),
-            // Other asynchronous methods that return strings
+            CommandHandler.RequestPlayerHeadshot(renderRequest, cancellation.Token),
+            CommandHandler.RequestPlayerThumbnail(renderRequest, cancellation.Token),
         };
         var result = await Task.WhenAll(tasks);
-        var headshotResult = result[0];
-        var thumbnailResult = result[1];
+        string headshotResult;
+        string thumbnailResult;
+        await using (var headshotStream = result[0])
+        await using (var headshotMemory = new MemoryStream())
+        {
+            await headshotStream.CopyToAsync(headshotMemory, cancellation.Token);
+            headshotResult = Convert.ToBase64String(headshotMemory.ToArray());
+        }
+        await using (var thumbnailStream = result[1])
+        await using (var thumbnailMemory = new MemoryStream())
+        {
+            await thumbnailStream.CopyToAsync(thumbnailMemory, cancellation.Token);
+            thumbnailResult = Convert.ToBase64String(thumbnailMemory.ToArray());
+        }
         // Write the files
         // Write the headshot first
         try
