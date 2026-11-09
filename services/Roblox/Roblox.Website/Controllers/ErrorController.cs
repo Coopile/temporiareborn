@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Roblox.Exceptions;
 using Roblox.Libraries.Exceptions;
+using Roblox.Models.Economy;
 using Roblox.Services.Exceptions;
 using Roblox.Website.WebsiteModels;
 
@@ -79,6 +80,32 @@ public class ErrorController : ControllerBase
                 message = "Too many requests. Try again in a few minutes.",
             });
             code = HttpStatusCode.TooManyRequests;
+        }
+        else if (exception is InternalPurchaseFailureException purchaseFailure)
+        {
+            code = HttpStatusCode.BadRequest;
+            var message = purchaseFailure.reason switch
+            {
+                InternalPurchaseFailReason.UserAlreadyOwnsBeforePurchase => "You already own this item.",
+                InternalPurchaseFailReason.AssetDoesNotExist => "This item could not be found.",
+                InternalPurchaseFailReason.AssetNotForSale => "This item is no longer for sale.",
+                InternalPurchaseFailReason.AssetExpired => "This item's sale has ended.",
+                InternalPurchaseFailReason.AssetPriceIsNull => "This item is not available in the selected currency.",
+                InternalPurchaseFailReason.AssetPriceLessThanZero => "This item has an invalid price.",
+                InternalPurchaseFailReason.BalanceLessThanPrice => "You do not have enough Robux or Tickets.",
+                InternalPurchaseFailReason.AssetStockExhausted => "This item is sold out.",
+                InternalPurchaseFailReason.UserAssetPriceIsZero => "This listing is no longer for sale.",
+                InternalPurchaseFailReason.UserAssetBuyerAndSellerAreSame => "You cannot buy your own listing.",
+                InternalPurchaseFailReason.UserAssetPriceIsLessThanOne => "This listing has an invalid price.",
+                InternalPurchaseFailReason.BalanceWouldBeLessThanZeroAfterSale => "You do not have enough Robux.",
+                InternalPurchaseFailReason.UserWouldExceedMaximumCopiesIfPurchased => "You have reached the maximum number of copies for this item.",
+                _ => "The purchase could not be completed. Please try again."
+            };
+            errorList.Add(new ErrorResponseEntry
+            {
+                code = (int)purchaseFailure.reason,
+                message,
+            });
         }
         else
         {
