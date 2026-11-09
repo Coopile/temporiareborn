@@ -385,7 +385,7 @@ const MyDashboard = () => {
                       </div>
                       <div className={s.friendActivity}>
                         <Activity {...(friendPresence[friend.id] || {})} />
-                      </span>
+                      </div>
                     </div>
                     <p className={s.friendName}>{friend.name}</p>
                   </a>
