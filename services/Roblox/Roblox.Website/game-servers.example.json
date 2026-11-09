@@ -1,0 +1,9 @@
+{
+  "GameServers": [
+    {
+      "domain": "YOUR_PC_PUBLIC_GAME_HOST_OR_IP",
+      "ip": "YOUR_RCC_TUNNEL_HOSTNAME:443",
+      "maxServerCount": 5
+    }
+  ]
+}
