@@ -40,6 +40,7 @@ public class ThumbnailsService : ServiceBase, IService
                     Models.Assets.Type.Shirt,
                     Models.Assets.Type.Pants,
                     Models.Assets.Type.Image,
+                    Models.Assets.Type.Decal,
                     // >:D
                     Models.Assets.Type.Hat,
                     Models.Assets.Type.Gear,
