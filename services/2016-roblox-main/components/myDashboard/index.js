@@ -3,11 +3,13 @@ import { createUseStyles } from "react-jss";
 import getFlag from "../../lib/getFlag";
 import request, { getBaseUrl } from "../../lib/request";
 import { getFriends } from "../../services/friends";
+import { multiGetPresence } from "../../services/presence";
 import { getGameList, multiGetPlaceDetails } from "../../services/games";
 import { multiGetUniverseIcons } from "../../services/thumbnails";
 import AuthenticationStore from "../../stores/authentication";
 import PlayerHeadshot from "../playerHeadshot";
 import PlayerImage from "../playerImage";
+import Activity from "../userActivity";
 import SmallGameCard from "../smallGameCard";
 import Link from "../link";
 import MyFeed from "./components/myFeed";
@@ -112,16 +114,36 @@ const useStyles = createUseStyles({
     textDecoration: "none!important",
     "&:hover": { textDecoration: "underline!important" },
   },
+  friendAvatarWrap: {
+    width: "76px",
+    height: "76px",
+    position: "relative",
+    margin: "0 auto 6px",
+  },
   friendAvatar: {
     width: "76px",
     height: "76px",
-    margin: "0 auto 6px",
     borderRadius: "50%",
     overflow: "hidden",
     border: "1px solid #ddd",
     background: "#f4f4f4",
     boxShadow: "0 1px 3px rgba(0,0,0,.12)",
     "& img": { width: "100%", height: "100%", objectFit: "cover", display: "block" },
+  },
+  friendActivity: {
+    position: "absolute",
+    right: "-5px",
+    bottom: "-5px",
+    zIndex: 2,
+    width: "28px",
+    height: "28px",
+    borderRadius: "50%",
+    border: "1px solid #fff",
+    background: "#fff",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    "& .avatar-status": { width: "22px", height: "22px" },
   },
   friendName: {
     margin: 0,
@@ -177,6 +199,7 @@ const MyDashboard = () => {
   const s = useStyles();
   const auth = AuthenticationStore.useContainer();
   const [friends, setFriends] = useState(null);
+  const [friendPresence, setFriendPresence] = useState({});
   const [recentGames, setRecentGames] = useState(null);
   const [favoriteGames, setFavoriteGames] = useState(null);
   const [icons, setIcons] = useState({});
@@ -260,6 +283,52 @@ const MyDashboard = () => {
     return () => { active = false; };
   }, [auth.userId]);
 
+  useEffect(() => {
+    if (!Array.isArray(friends)) return undefined;
+    if (friends.length === 0) {
+      setFriendPresence({});
+      return undefined;
+    }
+
+    let active = true;
+    let inFlight = false;
+    const refreshPresence = async () => {
+      if (!active || inFlight || document.visibilityState === "hidden") return;
+      inFlight = true;
+      try {
+        const result = await multiGetPresence({ userIds: friends.map(friend => friend.id) });
+        if (!active) return;
+        const next = {};
+        for (const entry of Array.isArray(result) ? result : []) {
+          next[entry.userId] = entry;
+        }
+        // Missing/failed entries are shown as offline rather than leaving a
+        // stale green icon on screen.
+        setFriendPresence(next);
+      } catch (error) {
+        if (active) setFriendPresence({});
+        console.error("[presence] Could not refresh friend status", error);
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    refreshPresence();
+    const interval = window.setInterval(refreshPresence, 30 * 1000);
+    const onFocus = () => refreshPresence();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshPresence();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [friends]);
+
   const feedEnabled = getFlag("userFeedEnabled", false);
   const friendCount = useMemo(() => friends ? friends.length : 0, [friends]);
 
@@ -310,8 +379,13 @@ const MyDashboard = () => {
               {friends.slice(0, 24).map(friend => (
                 <Link key={friend.id} href={"/users/" + friend.id + "/profile"}>
                   <a className={s.friend} title={friend.name}>
-                    <div className={s.friendAvatar}>
-                      <PlayerImage id={friend.id} name={friend.name} />
+                    <div className={s.friendAvatarWrap}>
+                      <div className={s.friendAvatar}>
+                        <PlayerImage id={friend.id} name={friend.name} />
+                      </div>
+                      <span className={s.friendActivity}>
+                        <Activity {...(friendPresence[friend.id] || {})} />
+                      </span>
                     </div>
                     <p className={s.friendName}>{friend.name}</p>
                   </a>
