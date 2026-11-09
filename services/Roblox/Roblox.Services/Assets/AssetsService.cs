@@ -410,12 +410,9 @@ public class AssetsService : ServiceBase, IService
 
     private static async Task<string> ReadRenderStreamAsBase64(Stream renderStream, CancellationToken? cancellationToken = null)
     {
-        await using (renderStream)
-        await using (var memoryStream = new MemoryStream())
-        {
-            await renderStream.CopyToAsync(memoryStream, cancellationToken ?? CancellationToken.None);
-            return Convert.ToBase64String(memoryStream.ToArray());
-        }
+        await using var memoryStream = new MemoryStream();
+        await renderStream.CopyToAsync(memoryStream, cancellationToken ?? CancellationToken.None);
+        return Convert.ToBase64String(memoryStream.ToArray());
     }
 
     private async Task CreateAssetTextureThumbnail(long assetId, Models.Assets.Type assetType, CancellationToken? cancellationToken = null)
