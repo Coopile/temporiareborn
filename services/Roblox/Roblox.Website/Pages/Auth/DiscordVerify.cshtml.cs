@@ -32,17 +32,9 @@ public class DiscordVerify : RobloxPageModel
     private bool IsSecureRequest =>
         Request.IsHttps || string.Equals(Request.Headers["X-Forwarded-Proto"].ToString(), "https", StringComparison.OrdinalIgnoreCase);
 
-    private string RedirectUri
-    {
-        get
-        {
-            var configured = _configuration["Discord:RedirectUri"];
-            if (!string.IsNullOrWhiteSpace(configured)) return configured;
-            var baseUrl = (_configuration["BaseUrl"] ?? "").TrimEnd('/');
-            if (!string.IsNullOrWhiteSpace(baseUrl)) return baseUrl + "/auth/discord/callback";
-            return $"{Request.Scheme}://{Request.Host}/auth/discord/callback";
-        }
-    }
+    // Use the public API host as the single Discord OAuth callback. The frontend
+    // host must not be used here: the callback is handled by this backend page.
+    private const string RedirectUri = "https://api.temporia.fun/auth/discord/callback";
 
     public async Task<IActionResult> OnGetAsync(string? code, string? state, string? error)
     {
