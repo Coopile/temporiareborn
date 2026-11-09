@@ -417,7 +417,6 @@ public class AssetsService : ServiceBase, IService
 
     private async Task CreateAssetTextureThumbnail(long assetId, Models.Assets.Type assetType, CancellationToken? cancellationToken = null)
     {
-        bool isFace = assetType == Type.Face;
         var latestVersion = await GetLatestAssetVersion(assetId);
         await using var renderStream = await CommandHandler.RequestTextureThumbnail(assetId, (int)assetType, cancellationToken);
         string response = await ReadRenderStreamAsBase64(renderStream, cancellationToken);
