@@ -67,7 +67,15 @@ public class AdminApiController : ControllerBase
     const installAssetUploadHints = () => {
         if (window.location.pathname !== ""/admin/asset/create"") return;
 
-        const typeSelect = document.getElementById(""assettype"");
+        let typeSelect = document.getElementById(""assettype"");
+        if (!typeSelect) {
+            const typeLabel = Array.from(document.querySelectorAll(""label""))
+                .find(label => label.textContent.trim().toLowerCase() === ""type"");
+            typeSelect = typeLabel && typeLabel.parentElement
+                ? typeLabel.parentElement.querySelector(""select"")
+                : null;
+            if (typeSelect) typeSelect.id = ""assettype"";
+        }
         const fileInput = document.getElementById(""rbxm"");
         const fileLabel = document.querySelector('label[for=""rbxm""]');
         if (!typeSelect || !fileInput || !fileLabel) return;
