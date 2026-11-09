@@ -26,12 +26,11 @@ public class GameServerService : ServiceBase
     private static EasyJwt jwt { get; } = new();
     private static Random RandomComponent = new Random();
     private static PasswordHasher hasher { get; } = new();
-    private static Dictionary<long, long> gamePlayerCounts = new Dictionary<long, long>(); // placeid, playercount
-    private static Dictionary<string, Process> jobRccs = new Dictionary<string, Process>(); // jobid, rcc process
-    public static Dictionary<string, int> currentGameServerPorts = new Dictionary<string, int>() {}; // networkserver ports, jobid, port
-    private static Dictionary<long, string> currentPlaceIdsInUse = new Dictionary<long, string>(); // placeid, jobid
-    public static Dictionary<long, long> CurrentPlayersInGame = new Dictionary<long, long>() { }; // userid, placeid
-    public static Dictionary<Process, int> mainRCCPortsInUse = new Dictionary<Process, int>(); // Process, main RCC soap port
+    public static Dictionary<string, int> currentGameServerPorts = new Dictionary<string, int>() {}; // network server ports by server id
+    public static Dictionary<string, string> currentGameServerAddresses = new Dictionary<string, string>() {}; // public game host by server id
+    private static Dictionary<string, string> currentGameServerConnections = new Dictionary<string, string>() {}; // PC RCC control endpoint by server id
+    private static Dictionary<long, string> currentPlaceIdsInUse = new Dictionary<long, string>(); // place id to server id
+    public static Dictionary<long, long> CurrentPlayersInGame = new Dictionary<long, long>() { }; // user id to place id
     public static void Configure(string newJwtKey)
     {
         jwtKey = newJwtKey;
@@ -260,14 +259,23 @@ public class GameServerService : ServiceBase
             cancelToken = source.Token;
         }
 
-        var result = await client.PostAsync("http://" + ipAddress + ":" + port + "/api/public-method/", content,
-            cancelToken.Value);
-        if (!result.IsSuccessStatusCode) throw new Exception("Unexpected statusCode: " + result.StatusCode + "\nIP = " + ipAddress + "\nPort = " + port);
-        var response = JsonSerializer.Deserialize<T>(await result.Content.ReadAsStringAsync(cancelToken.Value));
+        var scheme = port == "443" || ipAddress.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            ? "https"
+            : "http";
+        var host = ipAddress.Replace("https://", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("http://", "", StringComparison.OrdinalIgnoreCase)
+            .TrimEnd('/');
+        var endpoint = $"{scheme}://{host}:{port}/api/public-method/";
+
+        var result = await client.PostAsync(endpoint, content, cancelToken.Value);
+        if (!result.IsSuccessStatusCode)
+            throw new Exception("Unexpected statusCode: " + result.StatusCode + " from PC RCC host " + host + ":" + port);
+
+        var response = JsonSerializer.Deserialize<T>(
+            await result.Content.ReadAsStringAsync(cancelToken.Value));
         if (response == null)
-        {
-            throw new Exception("Null response from PostToGameServer");
-        }
+            throw new Exception("Null response from PC RCC host for method " + methodName);
+
         return response;
     }
 
@@ -292,23 +300,28 @@ public class GameServerService : ServiceBase
             new List<dynamic> {placeId, gameServerId, gameServerPort});
     }
 
-    public void ShutDownServer(string serverId)
+    public async Task ShutDownServer(string serverId)
     {
-        // TODO: When we add multiple servers for the same game (most likely not for a while), get the jobId or kill the server a better way.
-        string placeJobId = serverId; // hopefully not null, shouldn't be??
-        long placeId = GetPlaceIdByJobId(serverId);
-        Process rccProcess = jobRccs[placeJobId];
-        rccProcess.Kill(); // soft kill soon instead of force kill
-            
-        // Remove from our dictionaries now.
-        currentPlaceIdsInUse.Remove(placeId);
-        currentGameServerPorts.Remove(placeJobId);
-        jobRccs.Remove(placeJobId);
-        mainRCCPortsInUse.Remove(rccProcess);
-        RemoveAllPlayersFromPlaceId(placeId);
-        Console.WriteLine($"GameServer {placeJobId} (place {placeId}) was successfully closed!");
+        var connection = currentGameServerConnections.TryGetValue(serverId, out var configuredConnection)
+            ? configuredConnection
+            : await db.QuerySingleOrDefaultAsync<string>(
+                "SELECT server_connection FROM asset_server WHERE id = :id::uuid",
+                new { id = serverId });
+
+        if (string.IsNullOrWhiteSpace(connection))
+            throw new InvalidOperationException("No PC RCC host connection is recorded for this game server.");
+
+        var (host, port) = ParseGameServerEndpoint(connection);
+        await PostToGameServer<GameServerEmptyResponse>(host, port, "shutdown", new List<dynamic> { serverId });
+
+        var placeId = GetPlaceIdByJobId(serverId);
+        if (placeId != 0) currentPlaceIdsInUse.Remove(placeId);
+        currentGameServerPorts.Remove(serverId);
+        currentGameServerAddresses.Remove(serverId);
+        currentGameServerConnections.Remove(serverId);
+        if (placeId != 0) RemoveAllPlayersFromPlaceId(placeId);
     }
-    
+
     public static void RemoveAllPlayersFromPlaceId(long placeId)
     {
         List<long> playersToRemove = CurrentPlayersInGame.Where(kvp => kvp.Value == placeId).Select(kvp => kvp.Key).ToList();
@@ -373,9 +386,23 @@ public class GameServerService : ServiceBase
 
     public async Task DeleteGameServer(string serverId)
     {
-        
+        var server = await db.QuerySingleOrDefaultAsync<GameServerEntry>(
+            "SELECT id::text, asset_id as assetId FROM asset_server WHERE id = :id::uuid",
+            new { id = serverId });
+
+        await db.ExecuteAsync("DELETE FROM asset_server_player WHERE server_id = :id::uuid", new { id = serverId });
+        await db.ExecuteAsync("DELETE FROM asset_server WHERE id = :id::uuid", new { id = serverId });
+
+        if (server != null)
+        {
+            currentPlaceIdsInUse.Remove(server.assetId);
+            RemoveAllPlayersFromPlaceId(server.assetId);
+        }
+        currentGameServerPorts.Remove(serverId);
+        currentGameServerAddresses.Remove(serverId);
+        currentGameServerConnections.Remove(serverId);
     }
-    
+
     private static readonly IEnumerable<int> GameServerPorts = new []
     {
         // this must always stay in sync with nginx config file
@@ -439,24 +466,46 @@ public class GameServerService : ServiceBase
         throw new ArgumentOutOfRangeException();
     }
     
+    private static (string host, string port) ParseGameServerEndpoint(string endpoint)
+    {
+        if (string.IsNullOrWhiteSpace(endpoint))
+            throw new ArgumentException("Game-server host endpoint is empty.", nameof(endpoint));
+
+        var value = endpoint.Trim();
+        if (value.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            value = value.Substring("https://".Length);
+        else if (value.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            value = value.Substring("http://".Length);
+
+        var separator = value.LastIndexOf(':');
+        if (separator <= 0 || separator == value.Length - 1)
+            throw new ArgumentException("Game-server endpoint must be host:port.", nameof(endpoint));
+
+        return (value.Substring(0, separator), value.Substring(separator + 1));
+    }
+
     public async Task<List<Tuple<GameServerInfoResponse,GameServerConfigEntry>>> GetAllGameServers()
     {
-        var getServerDataTasks = new List<Task<GameServerInfoResponse?>>();
-        foreach (var entry in Configuration.GameServerIpAddresses)
+        var configuredHosts = (Configuration.GameServerIpAddresses ?? Array.Empty<GameServerConfigEntry>()).ToArray();
+        var serverDataTasks = configuredHosts.Select(async entry =>
         {
-            var data = entry.ip.Split(":");
-            var ip = data[0];
-            var port = data[1];
-            getServerDataTasks.Add(GetGameServerInfo(ip, port));
-        }
+            try
+            {
+                var (host, port) = ParseGameServerEndpoint(entry.ip);
+                var status = await GetGameServerInfo(host, port);
+                return status == null ? null : new Tuple<GameServerInfoResponse, GameServerConfigEntry>(status, entry);
+            }
+            catch (Exception e)
+            {
+                Writer.Info(LogGroup.GameServerJoin, "PC RCC host {0} could not be reached: {1}", entry.ip, e.Message);
+                return null;
+            }
+        });
 
-        var getServerDataResults = await Task.WhenAll(getServerDataTasks);
-
-        var serverData =getServerDataResults.Select((c, idx) =>
-                new Tuple<GameServerInfoResponse?, GameServerConfigEntry>(c, Configuration.GameServerIpAddresses.ToArray()[idx]))
-            .Where(v => v.Item1 != null)
+        return (await Task.WhenAll(serverDataTasks))
+            .Where(item => item != null)
+            .Select(item => item!)
             .ToList();
-        return serverData!;
     }
 
     /*private async Task<GameServerGetOrCreateResponse> GetServerForPlaceV2(long placeId)
@@ -589,112 +638,126 @@ public class GameServerService : ServiceBase
 
     public async Task<GameServerGetOrCreateResponse> GetServerForPlace(long placeId)
     {
-        string jobId = Guid.NewGuid().ToString();
+        await using var serverCreationLock = await Cache.redLock.CreateLockAsync(
+            "CreateGameServerV1", TimeSpan.FromSeconds(30));
+        if (!serverCreationLock.IsAcquired)
+            return new GameServerGetOrCreateResponse { status = JoinStatus.Waiting };
 
-        int mainRCCPort = RandomComponent.Next(30000, 40000);
-        int networkServerPort = RandomComponent.Next(50000, 60000);
-        string StartGameInfo;
-        
-        if (currentPlaceIdsInUse.ContainsKey(placeId)!)
-        {
-            jobId = currentPlaceIdsInUse[placeId];
-            StartGameInfo = "OK";
-        }
-        else
-        {
-            StartGameInfo = await StartGameServer(placeId, mainRCCPort, networkServerPort, jobId, 43200);
-        }
+        using var assets = ServiceProvider.GetOrCreate<AssetsService>();
+        var assetInfo = await assets.GetAssetCatalogInfo(placeId);
+        if (assetInfo.assetType != Models.Assets.Type.Place)
+            return new GameServerGetOrCreateResponse { status = JoinStatus.Error };
 
-        return StartGameInfo != "BAD"
-            ? new GameServerGetOrCreateResponse()
+        var serverData = await GetAllGameServers();
+        if (serverData.Count == 0)
+            return new GameServerGetOrCreateResponse { status = JoinStatus.Error };
+
+        using var games = ServiceProvider.GetOrCreate<GamesService>();
+        var maxPlayerCount = await games.GetMaxPlayerCount(placeId);
+        if (maxPlayerCount <= 0) maxPlayerCount = 10;
+
+        // Reuse an active server for this place whenever it still has capacity.
+        foreach (var (serverInfo, entry) in serverData)
+        {
+            foreach (var runningGame in serverInfo.data ?? Array.Empty<GameServerMultiRunEntry>())
             {
-                job = jobId,
-                status = JoinStatus.Joining
+                if (runningGame.placeId != placeId || runningGame.isFull ||
+                    runningGame.playerCount >= maxPlayerCount)
+                    continue;
+
+                var (controlHost, _) = ParseGameServerEndpoint(entry.ip);
+                await db.ExecuteAsync(
+                    "INSERT INTO asset_server (id, asset_id, ip, port, server_connection) " +
+                    "VALUES (:id::uuid, :asset_id, :ip, :port, :server_connection) " +
+                    "ON CONFLICT (id) DO UPDATE SET updated_at = now(), server_connection = EXCLUDED.server_connection",
+                    new
+                    {
+                        id = runningGame.id,
+                        asset_id = placeId,
+                        ip = controlHost,
+                        port = runningGame.port,
+                        server_connection = entry.ip,
+                    });
+
+                currentPlaceIdsInUse[placeId] = runningGame.id;
+                currentGameServerPorts[runningGame.id] = runningGame.port;
+                currentGameServerAddresses[runningGame.id] = entry.domain;
+                currentGameServerConnections[runningGame.id] = entry.ip;
+                return new GameServerGetOrCreateResponse
+                {
+                    job = runningGame.id,
+                    status = JoinStatus.Joining,
+                };
             }
-            : new GameServerGetOrCreateResponse()
-            {
-                status = JoinStatus.Waiting
-            };
-    }
-    
-    public async Task<string> StartGameServer(long placeId, int RCCPort, int networkServerPort, string jobId, int JobExpiration)
-    {
-        // Before we waste our time, check if the place exists.
-        AssetsService assetsService = new AssetsService();
-        GamesService gamesService = new GamesService();
-        var AssetCatalogInfo = await assetsService.GetAssetCatalogInfo(placeId);
-        var uni = (await gamesService.MultiGetPlaceDetails(new[] { placeId })).First();
-        if (AssetCatalogInfo.assetType != Models.Assets.Type.Place)
-        {
-            return "BAD";
         }
-        Process rccServer = new Process();
-        rccServer.StartInfo.CreateNoWindow = false;
-        rccServer.StartInfo.WindowStyle = ProcessWindowStyle.Minimized;
-        rccServer.StartInfo.FileName = $"{RenderingHandler.RccServicePath}RCCService.exe";
-        rccServer.StartInfo.Arguments = string.Format($@"-console -port {RCCPort}");
-        rccServer.StartInfo.RedirectStandardError = false;
-        rccServer.StartInfo.RedirectStandardOutput = false;
-        rccServer.StartInfo.UseShellExecute = true;
-        rccServer.Start();
-        string originalScript = File.ReadAllText($"{RenderingHandler.LuaScriptPath}GameServerFloatzel.lua");
-        string finalScript = originalScript.Replace
-            ("%port%", $"{networkServerPort}").Replace
-            ("%placeId%", $"{placeId}").Replace
-            ("%creatorId%", $"{uni.builderId}").Replace
-            ("_AUTHORIZATION_STRING_", Configuration.GameServerAuthorization);
-        string XML = $@"<?xml version=""1.0"" encoding=""utf-8""?>
-            <soap:Envelope xmlns:xsi=""http://www.w3.org/2001/XMLSchema-instance""
-               xmlns:xsd=""http://www.w3.org/2001/XMLSchema""
-               xmlns:soap=""http://schemas.xmlsoap.org/soap/envelope/"">
-                <soap:Body>
-                    <OpenJobEx xmlns=""http://economysimulator.com/"">
-                        <job>
-                            <id>{jobId}</id>
-                            <category>1</category>
-                            <cores>1</cores>
-                            <expirationInSeconds>{JobExpiration}</expirationInSeconds>
-                        </job>
-                        <script>
-                            <name>{Guid.NewGuid().ToString()}</name>
-                            <script>
-                                <![CDATA[
-                                {finalScript}
-                                ]]>
-                            </script>
-                        </script>
-                    </OpenJobEx>
-                </soap:Body>
-            </soap:Envelope>";
-        await SendSoapRequestToRcc($"http://127.0.0.1:{RCCPort}", XML, "OpenJobEx");
-        currentPlaceIdsInUse.Add(placeId, jobId);
-        currentGameServerPorts.Add(jobId, networkServerPort);
-        jobRccs.Add(jobId, rccServer);
-        return "OK";
-    }
-    
-    public static async Task SendSoapRequestToRcc(string URL, string XML, string SOAPAction)
-    {
-        using (HttpClient RccHttpClient = new HttpClient())
+
+        // Start a new game on the least-loaded reachable Windows RCC host.
+        serverData = serverData
+            .Where(item => item.Item1.data != null && item.Item1.data.Count() < item.Item2.maxServerCount)
+            .OrderBy(item => item.Item1.data.Count())
+            .ToList();
+
+        foreach (var (serverInfo, entry) in serverData)
         {
-            RccHttpClient.DefaultRequestHeaders.Add("SOAPAction", $"http://economysimulator.com/{SOAPAction}");
-            HttpContent XMLContent = new StringContent(XML, Encoding.UTF8, "text/xml");
+            var runningGames = (serverInfo.data ?? Array.Empty<GameServerMultiRunEntry>()).ToList();
+            GameServerPort gamePort;
             try
             {
-                HttpResponseMessage RccHttpClientPost = await RccHttpClient.PostAsync(URL, XMLContent);
-                string RccHttpClientResponse = await RccHttpClientPost.Content.ReadAsStringAsync();
-                if (!RccHttpClientPost.IsSuccessStatusCode)
+                gamePort = GetPreferredPortForGameServer(runningGames);
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
+            var serverId = Guid.NewGuid().ToString();
+            var (controlHost, controlPort) = ParseGameServerEndpoint(entry.ip);
+            await db.ExecuteAsync(
+                "INSERT INTO asset_server (id, asset_id, ip, port, server_connection) " +
+                "VALUES (:id::uuid, :asset_id, :ip, :port, :server_connection)",
+                new
                 {
-                    return;
-                }
+                    id = serverId,
+                    asset_id = placeId,
+                    ip = controlHost,
+                    port = gamePort.port,
+                    server_connection = entry.ip,
+                });
+
+            try
+            {
+                var watch = Stopwatch.StartNew();
+                await StartGame(controlHost, controlPort, placeId, serverId, gamePort.port);
+                watch.Stop();
+                GameMetrics.ReportTimeToStartGameServer(controlHost, controlPort, watch.ElapsedMilliseconds);
+
+                currentPlaceIdsInUse[placeId] = serverId;
+                currentGameServerPorts[serverId] = gamePort.port;
+                currentGameServerAddresses[serverId] = entry.domain;
+                currentGameServerConnections[serverId] = entry.ip;
+
+                Writer.Info(LogGroup.GameServerJoin,
+                    "Started PC-hosted game. placeId={0} serverId={1} host={2} gamePort={3}",
+                    placeId, serverId, entry.domain, gamePort.port);
+
+                return new GameServerGetOrCreateResponse
+                {
+                    job = serverId,
+                    status = JoinStatus.Joining,
+                };
             }
             catch (Exception e)
             {
-                Console.WriteLine($"[RCCSendRequest] Failed to send request to RCC: {e}");
+                await db.ExecuteAsync("DELETE FROM asset_server WHERE id = :id::uuid", new { id = serverId });
+                Writer.Info(LogGroup.GameServerJoin,
+                    "Could not start game {0} on PC RCC host {1}: {2}",
+                    placeId, entry.ip, e.Message);
             }
         }
+
+        return new GameServerGetOrCreateResponse { status = JoinStatus.Error };
     }
-    
+
     public async Task DeleteOldGameServers()
     {
         // first part, do game servers
