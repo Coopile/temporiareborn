@@ -99,8 +99,13 @@ const BuyAction = props => {
   const productInfo = store.getPurchaseDetails();
   const auth = AuthenticationStore.useContainer();
 
-  if (store.ownedCopies === null) return null;
-  const isOwned = store.ownedCopies.length !== 0;
+  // Guests do not have an owned-copies request. Keep the purchase action
+  // visible for them and send them to sign-in when they click it. For signed-in
+  // users, wait until ownership has been checked before enabling a purchase.
+  if (store.ownedCopies === null && authenticationStore.isAuthenticated) {
+    return <ActionButton label="Checking ownership..." disabled={true} tooltipText="Checking whether you already own this item." />;
+  }
+  const isOwned = Array.isArray(store.ownedCopies) && store.ownedCopies.length !== 0;
   const showPriceText = store.details.isForSale;
   const isResaleItem = store.isResellable;
   const isOwnListing = !!productInfo &&
@@ -142,6 +147,11 @@ const BuyAction = props => {
       </p>
     }
     <ActionButton onClick={(e) => {
+      if (!authenticationStore.isAuthenticated) {
+        const returnUrl = window.location.pathname + window.location.search;
+        window.location.href = "/login?returnUrl=" + encodeURIComponent(returnUrl);
+        return;
+      }
       modalStore.openPurchaseModal(store.getPurchaseDetails(), auth.robux, auth.tix, currency);
     }} label={actionBuyText} disabled={isDisabled} tooltipText={tooltipTitle}/>
   </div>
