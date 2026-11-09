@@ -13,6 +13,7 @@
 		}
 	});
 	let assetTypeId = "";
+	$: isImageAsset = assetTypeId === "1" || assetTypeId === "13";
 </script>
 
 <svelte:head>
@@ -67,8 +68,13 @@
 			</div>
 		{:else}
 			<div class="col-12 mt-4 mb-4">
-				<label for="rbxm">.RBXM File</label>
-				<input type="file" class="form-control" id="rbxm" />
+				<label for="rbxm">{isImageAsset ? "PNG or JPG image file" : ".RBXM File"}</label>
+				<input
+					type="file"
+					class="form-control"
+					id="rbxm"
+					accept={isImageAsset ? "image/png,image/jpeg,.png,.jpg,.jpeg" : ".rbxm,.rbxmx"}
+				/>
 			</div>
 		{/if}
 		<div class="col-12">
@@ -123,7 +129,9 @@
 					const uploadFile = uploadInput && uploadInput.files && uploadInput.files[0];
 					const packageAssetIdsInput = document.getElementById("assetIdsForPackage");
 					if (!isPackage && !uploadFile) {
-						errorMessage = "Choose an .RBXM file to upload.";
+						errorMessage = isImageAsset
+							? "Choose a PNG or JPG image to upload."
+							: "Choose an .RBXM file to upload.";
 						return;
 					}
 					if (isPackage && !packageAssetIdsInput.value.trim()) {
