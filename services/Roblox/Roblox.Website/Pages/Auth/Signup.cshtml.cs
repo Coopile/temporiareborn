@@ -66,11 +66,13 @@ public class Signup : RobloxPageModel
         public long ExpiresAt { get; set; }
     }
 
+    private const string CanonicalFrontendPublicUrl = "https://www.temporia.fun";
+
     private string GetFrontendPublicUrl()
     {
         var configured = _configuration["FRONTEND_PUBLIC_URL"];
         var value = string.IsNullOrWhiteSpace(configured)
-            ? "https://temporia-frontend.onrender.com"
+            ? CanonicalFrontendPublicUrl
             : configured.Trim();
 
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
@@ -80,8 +82,13 @@ public class Signup : RobloxPageModel
             !string.IsNullOrEmpty(uri.Query) ||
             !string.IsNullOrEmpty(uri.Fragment))
         {
-            return "https://temporia-frontend.onrender.com";
+            return CanonicalFrontendPublicUrl;
         }
+
+        // Do not send users back to Render's service hostname when that old
+        // hostname is still present in FRONTEND_PUBLIC_URL.
+        if (uri.Host.Equals("temporia-frontend.onrender.com", StringComparison.OrdinalIgnoreCase))
+            return CanonicalFrontendPublicUrl;
 
         return uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
     }
