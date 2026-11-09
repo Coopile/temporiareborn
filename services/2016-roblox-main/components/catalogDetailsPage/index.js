@@ -54,7 +54,10 @@ const useStyles = createUseStyles({
   catalogItemContainer: {
     background: '#fff',
     padding: '2px 8px',
-    overflow: 'hidden',
+    boxSizing: 'border-box',
+    width: '100%',
+    minWidth: 0,
+    overflow: 'visible',
   },
 })
 
@@ -122,7 +125,7 @@ const CatalogDetails = props => {
       <SellItemModal/>
       <DelistItemModal/>
       <div className='row mt-4'>
-        <div className='col-12 col-lg-10'>
+        <div className='col-12'>
           <div className='row'>
             <div className='col-10'>
               <h1 className={s.title}>{details.name}</h1>
@@ -224,9 +227,6 @@ const CatalogDetails = props => {
               </div>
             </div>
           </div>
-        </div>
-        <div className='col-12 col-lg-2'>
-          <AdSkyscraper/>
         </div>
       </div>
     </div>
