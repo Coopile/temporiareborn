@@ -122,7 +122,7 @@ const NavSideBar = props => {
         <LinkEntry name="Forum" url="/Forum/Default.aspx" icon="icon-nav-forum" />
         <LinkEntry name="Blog" url="/info/blog" icon="icon-nav-blog" />
         {isStaff ? <LinkEntry name="Admin Panel" url="/admin" icon="icon-nav-friends" /> : null}
-        <a href="/BuildersClub/Upgrade.ashx"><p className={s.upgradeNowButton}>Upgrade Now</p></a>
+        <a href="/upgrade"><p className={s.upgradeNowButton}>Upgrade Now · FREE</p></a>
       </div>
     </div>
   </aside>;
