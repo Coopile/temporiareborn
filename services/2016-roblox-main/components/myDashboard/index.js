@@ -383,7 +383,7 @@ const MyDashboard = () => {
                       <div className={s.friendAvatar}>
                         <PlayerImage id={friend.id} name={friend.name} />
                       </div>
-                      <span className={s.friendActivity}>
+                      <div className={s.friendActivity}>
                         <Activity {...(friendPresence[friend.id] || {})} />
                       </span>
                     </div>
