@@ -16,7 +16,7 @@ if (-not (Test-Path $ConfigPath)) {
 $Config = Get-Content $ConfigPath -Raw | ConvertFrom-Json
 
 foreach ($Name in @("authorization", "baseUrl", "rcc", "content", "websiteBotAuth")) {
-    if ([string]::IsNullOrWhiteSpace([string]$Config.$Name) -or [string]$Config.$Name -like "SET_TO_*" -or [string]$Config.$Name -like "C:\\PATH\\TO\\*") {
+    if ([string]::IsNullOrWhiteSpace([string]$Config.$Name) -or [string]$Config.$Name -like "SET_TO_*" -or [string]$Config.$Name -like "*PATH*") {
         throw "config.json is missing a real value for '$Name'."
     }
 }
