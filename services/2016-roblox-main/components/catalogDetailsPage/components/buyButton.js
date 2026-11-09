@@ -114,7 +114,7 @@ const BuyAction = props => {
     (isOwned && !store.isResellable) ||
     (store.isResellable && !productInfo) ||
     isOwnListing;
-  const isFree = !isDisabled && currency === 1 && store.details.price === 0;
+  const isFree = !isDisabled && currency === 1 && Number(store.details.price) === 0;
 
   const tooltipTitle = isOwned
     ? 'You already own this item.'
