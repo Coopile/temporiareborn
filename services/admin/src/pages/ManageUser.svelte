@@ -103,7 +103,7 @@
 								</p>
 							</div>
 						</div>
-						<div class="card mt-2">
+						<div class="card mt-2 temporia-discord-identity" data-user-id={userId}>
 							<div class="card card-body card-header">
 								<h4 class="mb-0">Discord Verification</h4>
 							</div>
