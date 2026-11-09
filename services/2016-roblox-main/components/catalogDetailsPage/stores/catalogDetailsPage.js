@@ -188,6 +188,9 @@ const CatalogDetailsPage = createContainer(() => {
           setOwnedCopies(data);
         }).catch(e => {
           console.error('[error] could not get owned resellable copies', e);
+          // Do not leave the Buy button stuck in its ownership-loading state.
+          // The purchase API still performs the authoritative ownership checks.
+          setOwnedCopies([]);
         })
       } else {
         // Get normal copies
@@ -198,6 +201,8 @@ const CatalogDetailsPage = createContainer(() => {
           setOwnedCopies(data);
         }).catch(e => {
           console.error('[error] could not get owned copies', e);
+          // The server validates ownership again when a purchase is submitted.
+          setOwnedCopies([]);
         })
       }
     },
