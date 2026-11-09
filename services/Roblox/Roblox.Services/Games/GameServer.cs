@@ -352,11 +352,23 @@ public class GameServerService : ServiceBase
 
     public async Task SetServerPing(string serverId)
     {
+        var now = DateTime.UtcNow;
         await db.ExecuteAsync("UPDATE asset_server SET updated_at = :u WHERE id = :id::uuid", new
         {
-            u = DateTime.UtcNow,
+            u = now,
             id = serverId,
         });
+
+        // A player who is inside a running game may not make website requests.
+        // Keep their presence fresh from the authenticated game-server heartbeat.
+        await db.ExecuteAsync(
+            "UPDATE \\"user\\" SET online_at = :u WHERE id IN " +
+            "(SELECT user_id FROM asset_server_player WHERE server_id = :id::uuid)",
+            new
+            {
+                u = now,
+                id = serverId,
+            });
     }
 
     public async Task DeleteGameServer(string serverId)
