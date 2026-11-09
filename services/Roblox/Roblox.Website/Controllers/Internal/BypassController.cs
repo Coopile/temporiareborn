@@ -500,27 +500,42 @@ namespace Roblox.Website.Controllers
                 iat = DateTimeOffset.Now.ToUnixTimeSeconds(),
                 ip = GetIP()
             };
-            var result = await services.gameServer.GetServerForPlace(details.placeId);
-            if (result.status == JoinStatus.Joining)
+            try
             {
-                await Roblox.Metrics.GameMetrics.ReportGameJoinPlaceLauncherReturned(details.placeId);
+                var result = await services.gameServer.GetServerForPlace(details.placeId);
+                if (result.status == JoinStatus.Joining)
+                {
+                    await Roblox.Metrics.GameMetrics.ReportGameJoinPlaceLauncherReturned(details.placeId);
+                    return new
+                    {
+                        jobId = result.job,
+                        status = (int)result.status,
+                        joinScriptUrl = $"{Configuration.BaseUrl}/Game/Join.ashx?jobId={result.job}&placeId={placeId}",
+                        authenticationUrl = Configuration.BaseUrl + "/Login/Negotiate.ashx",
+                        authenticationTicket = Request.Cookies[".ROBLOSECURITY"],
+                        message = (string?)null,
+                    };
+                }
+
                 return new
                 {
-                    jobId = result.job,
+                    jobId = (string?)null,
                     status = (int)result.status,
-                    joinScriptUrl = $"{Configuration.BaseUrl}/Game/Join.ashx?jobId={result.job}&placeId={placeId}",
-                    authenticationUrl = Configuration.BaseUrl + "/Login/Negotiate.ashx",
-                    authenticationTicket = Request.Cookies[".ROBLOSECURITY"],
-                    message = (string?)null,
+                    message = "Waiting for server",
                 };
             }
-
-            return new
+            catch (Exception e)
             {
-                jobId = (string?)null,
-                status = (int)result.status,
-                message = "Waiting for server",
-            };
+                // Keep game startup failures out of the generic InternalServerError
+                // response so the website player can show a useful status.
+                Console.WriteLine($"[error] Could not start RCCService for place {placeId}: {e}");
+                return new
+                {
+                    jobId = (string?)null,
+                    status = (int)JoinStatus.Error,
+                    message = "Temporia could not start its game server. RCCService is not available on this backend host.",
+                };
+            }
         }
 
         public static long startUserId {get;set;} = 30;
