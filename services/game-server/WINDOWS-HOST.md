@@ -1,64 +1,112 @@
-# Run the Temporia RCC host on your Windows PC
+# Run Temporia RCCService and the PC host on Windows
 
-The website backend stays on Render at `https://www.temporia.fun`. The Windows PC runs the existing `services/game-server` Node manager and starts local `services/RCCService/RCCService.exe` processes when Render asks it to create a game or render a thumbnail.
+The website backend stays on Render at `https://www.temporia.fun`. Your Windows PC runs two separate processes:
+
+1. `RCCService.exe`, which you start manually in its own PowerShell window.
+2. The `services/game-server` Node manager, which talks to the already-running RCCService on localhost. The Node manager does not start or stop RCCService on Windows.
 
 ## 1. Prepare the PC
 
-1. Clone or pull the `Coopile/temporiareborn` repository on the Windows PC.
+1. Update your local `temporiareborn` folder from the repository.
 2. Install a supported Node.js LTS release.
-3. Open PowerShell in `services/game-server`.
-4. Copy `config.windows.example.json` to `config.json`.
-5. Edit `config.json`:
-   - `authorization`: exactly the same secret value as the Render backend's `GameServerAuthorization`.
-   - `baseUrl`: `https://www.temporia.fun`.
-   - `rcc`: absolute path to the `services/RCCService` folder in your clone. Keep the trailing backslash.
-   - `content`: absolute path to `services/RCCService/content`. Keep the trailing backslash.
-   - `dockerDisabled`: keep this set to `true` so the Windows manager launches `RCCService.exe` directly.
-   - `websiteBotAuth`: exactly the same secret value as the Render backend's `BotAuthorization`.
+3. Confirm these files exist:
+   - `services/RCCService/RCCService.exe`
+   - `services/RCCService/content/`
+   - `services/game-server/package.json`
+   - `services/game-server/start-windows.ps1`
 
-Do not commit `config.json` or paste either secret into chat. The repository ignores this local config file.
+## 2. Set up services/game-server/config.json
 
-## 2. Run the PC host
-
-From PowerShell in `services/game-server`, run:
+In PowerShell:
 
 ```powershell
+$Repo = 'C:\\PATH\\TO\\temporiareborn'
+Set-Location -LiteralPath "$Repo\\services\\game-server"
+Copy-Item .\\config.windows.example.json .\\config.json
+notepad .\\config.json
+```
+
+Set the following values in `config.json`:
+
+- `authorization`: exactly the same secret value as Render's `GameServerAuthorization`.
+- `websiteBotAuth`: exactly the same secret value as Render's `BotAuthorization`.
+- `baseUrl`: `https://www.temporia.fun`.
+- `rccPort`: `64990`.
+- `port`: `3189`.
+- `thumbnailWebsocketPort`: `3040`.
+- `rcc`: full path to your `services/RCCService/` directory.
+- `content`: full path to your `services/RCCService/content/` directory.
+- `dockerDisabled`: `true`.
+
+Do not commit `config.json` or share either secret.
+
+## 3. Start RCCService manually
+
+Open a **first** PowerShell window. Use your actual repository path:
+
+```powershell
+$Repo = 'C:\\PATH\\TO\\temporiareborn'
+$RccDirectory = Join-Path $Repo 'services\\RCCService'
+Set-Location -LiteralPath $RccDirectory
+.\\RCCService.exe -console -port 64990
+```
+
+Keep this window open. RCCService must remain running on port `64990`.
+
+In a **second** PowerShell window, verify the port is listening:
+
+```powershell
+Test-NetConnection 127.0.0.1 -Port 64990
+```
+
+Look for `TcpTestSucceeded : True`.
+
+## 4. Start the Temporia PC manager
+
+In the second PowerShell window:
+
+```powershell
+$Repo = 'C:\\PATH\\TO\\temporiareborn'
+Set-Location -LiteralPath "$Repo\\services\\game-server"
 .\\start-windows.ps1
 ```
 
-The script builds the TypeScript service and starts it. The default local ports are:
+This builds and starts the Node manager. It checks that RCCService is already listening on `127.0.0.1:64990` and fails clearly if it is not. On Windows it will not spawn or terminate RCCService.
+
+The local ports are:
 
 - `3189`: authenticated game-server management API.
 - `3040`: authenticated rendering WebSocket.
+- `64990`: local RCCService SOAP endpoint; keep it private.
 
-Keep this PowerShell window open while you want games and RCC rendering online.
+Keep both PowerShell windows open.
 
-## 3. Create the two secure tunnel hostnames
+## 5. Expose the PC manager through Cloudflare Tunnel
 
-The website remains `www.temporia.fun`. The PC host needs two additional hostnames under the same domain:
+Use two hostnames under your existing domain:
 
 | Public hostname | Local service |
 |---|---|
 | `rcc.temporia.fun` | `http://localhost:3189` |
 | `render.temporia.fun` | `http://localhost:3040` |
 
-Configure the HTTP hostname to forward to port `3189` and the WebSocket hostname to port `3040`. The rendering tunnel must support WebSocket connections. The backend connects over `wss://render.temporia.fun`.
+Enable WebSocket support for the rendering hostname. The backend connects to it using `wss://render.temporia.fun`.
 
-Keep both services behind the secure tunnel. Do not expose the management or RCC SOAP ports directly to the public internet.
+Do **not** create a public tunnel for port `64990`. Only the PC's local Node manager should talk to RCCService.
 
-## 4. Configure Render
+## 6. Configure Render
 
 On the backend Render service, set:
 
-- `GameServerAuthorization`: the same value used for `authorization` in the PC's `config.json`.
-- `BotAuthorization`: the same value used for `websiteBotAuth` in the PC's `config.json`.
+- `GameServerAuthorization`: same value as `authorization` in the PC's `config.json`.
+- `BotAuthorization`: same value as `websiteBotAuth` in the PC's `config.json`.
 - `Render__BaseUrl`: `wss://render.temporia.fun`.
 
-The backend uses `GameServerAuthorization` for the rendering WebSocket authentication key.
+The backend uses `GameServerAuthorization` for the rendering WebSocket key.
 
-## 5. Configure the game-server host list
+## 7. Configure the game-server host list
 
-Edit `services/Roblox/Roblox.Website/game-servers.json` and replace its empty list with the management tunnel and your public game address:
+Edit `services/Roblox/Roblox.Website/game-servers.json` and replace its empty list with your management tunnel and public game endpoint:
 
 ```json
 {
@@ -72,15 +120,19 @@ Edit `services/Roblox/Roblox.Website/game-servers.json` and replace its empty li
 }
 ```
 
-- `ip` is the HTTPS management tunnel. Keep the port as `443`.
-- `domain` is the public address the player client uses to reach the actual game process. It must resolve to a reachable game-network endpoint; do not use the proxied RCC management hostname for this field.
+- `ip` is the HTTPS management tunnel; keep port `443`.
+- `domain` is the public endpoint players use for game traffic. It is not the management hostname.
 
-The game server uses ports `53640` through `53649`. Those game ports need to be reachable through the network and Windows Firewall. An HTTP tunnel for management does not automatically tunnel raw game traffic.
+The game-server code allocates game ports `53640` through `53649`. These game ports must be reachable from players using the network protocol required by the client. The management tunnel does not automatically carry game traffic.
 
-After adding the real control hostname and public game endpoint, deploy the backend again on Render. Keep the PC host running before testing Play.
+After configuring the real management host and public game endpoint, deploy the backend on Render. Keep both PC processes online before testing.
 
-## Notes
+## Troubleshooting
 
-- The checked-in `game-servers.json` starts empty intentionally. Render will not attempt to launch RCC locally or assume that `127.0.0.1` is the PC.
-- If the PC is shut down, sleeps, loses internet, or the host process exits, game starts and rendering are unavailable until it is running again.
-- No frontend change is required for this separate-host setup.
+- **RCCService port test fails:** check that the first PowerShell window is still running `RCCService.exe -console -port 64990`.
+- **The PC manager says RCCService is not responding:** confirm `rccPort` is exactly `64990` and the port test succeeds.
+- **Node manager cannot start:** check Node.js, npm, then the output of `npm run build`.
+- **Render cannot connect:** verify both Cloudflare routes, `Render__BaseUrl`, and matching authorization values.
+- **Players cannot join:** the HTTP/WebSocket tunnels do not expose raw game ports; check the public game endpoint and network/firewall rules.
+
+The website and backend remain hosted on Render. The Windows PC runs RCCService and the separate Node manager only.
