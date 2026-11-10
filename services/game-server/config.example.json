@@ -1,11 +1,11 @@
 {
   "authorization": "SET_TO_RENDER_GameServerAuthorization",
   "baseUrl": "https://www.temporia.fun",
-  "rccPort": 64989,
+  "rccPort": 64990,
   "port": 3189,
   "thumbnailWebsocketPort": 3040,
-  "rcc": "C:\\Temporia\\temporiareborn\\services\\RCCService\\",
-  "content": "C:\\Temporia\\temporiareborn\\services\\RCCService\\content\\",
+  "rcc": "C:\\PATH\\TO\\temporiareborn\\services\\RCCService\\",
+  "content": "C:\\PATH\\TO\\temporiareborn\\services\\RCCService\\content\\",
   "dockerDisabled": true,
   "websiteBotAuth": "SET_TO_RENDER_BotAuthorization"
 }
