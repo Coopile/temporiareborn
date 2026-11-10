@@ -764,7 +764,7 @@ export default class CommandHandler extends StdExceptions {
 		// The Lua script posts its thumbnail to /api/upload-thumbnail-v1 before
 		// BatchJobEx returns, so the result callback is already notified here.
 		const responseBody = typeof result.data === 'string' ? result.data : '';
-		const soapFault = responseBody.match(/<(?:[A-Za-z0-9_-]+:)?faultstring[^>]*>([\\s\\S]*?)<\\/(?:[A-Za-z0-9_-]+:)?faultstring>/i);
+		const soapFault = responseBody.match(/<(?:[A-Za-z0-9_-]+:)?faultstring[^>]*>([\s\S]*?)<\/(?:[A-Za-z0-9_-]+:)?faultstring>/i);
 		if (soapFault) {
 			throw new Error('RCCService BatchJobEx failed: ' + soapFault[1].trim());
 		}
