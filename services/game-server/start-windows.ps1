@@ -7,9 +7,12 @@ $ConfigPath = Join-Path $ProjectRoot "config.json"
 $TemplatePath = Join-Path $ProjectRoot "config.windows.example.json"
 
 if (-not (Test-Path $ConfigPath)) {
+    if (-not (Test-Path $TemplatePath)) {
+        throw "config.json and config.windows.example.json are missing. Create config.json using the current Windows RCC host guide."
+    }
     Copy-Item $TemplatePath $ConfigPath
     Write-Host "Created config.json from the Windows template." -ForegroundColor Yellow
-    Write-Host "Edit config.json and set your RCC path and the two matching Render authorization values, then run this script again."
+    Write-Host "Edit config.json, set the RCC paths and both matching Render authorization values, then run this script again."
     exit 1
 }
 
@@ -22,7 +25,18 @@ foreach ($Name in @("authorization", "baseUrl", "rcc", "content", "websiteBotAut
 }
 
 if ($Config.dockerDisabled -ne $true) {
-    throw "Set dockerDisabled to true. This Windows PC runs RCCService.exe directly; it must not use the Linux Docker launcher."
+    throw "Set dockerDisabled to true for this Windows PC host."
+}
+
+$RccPort = [int]$Config.rccPort
+if ($RccPort -lt 1 -or $RccPort -gt 65535) {
+    throw "config.json must set rccPort to a valid TCP port. Use 64990."
+}
+if ([int]$Config.port -lt 1 -or [int]$Config.port -gt 65535) {
+    throw "config.json must set a valid HTTP management port. Use 3189."
+}
+if ([int]$Config.thumbnailWebsocketPort -lt 1 -or [int]$Config.thumbnailWebsocketPort -gt 65535) {
+    throw "config.json must set a valid rendering WebSocket port. Use 3040."
 }
 
 $RccDirectory = [System.IO.Path]::GetFullPath([string]$Config.rcc)
@@ -36,6 +50,13 @@ if (-not (Test-Path $ContentDirectory -PathType Container)) {
     throw "RCC content folder was not found at: $ContentDirectory"
 }
 
+# RCCService must already be running in its own PowerShell window. This script
+# only starts the Node control/WebSocket host; it never starts RCCService.exe.
+$RccReady = Test-NetConnection -ComputerName "127.0.0.1" -Port $RccPort -InformationLevel Quiet
+if (-not $RccReady) {
+    throw "RCCService is not listening on 127.0.0.1:$RccPort. Start it separately with: Set-Location `"$RccDirectory`; .\RCCService.exe -console -port $RccPort"
+}
+
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     throw "Node.js is not installed or is not on PATH."
 }
@@ -43,10 +64,11 @@ if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
     throw "npm is not installed or is not on PATH."
 }
 
-Write-Host "Temporia PC RCC host" -ForegroundColor Cyan
-Write-Host "Management port: $($Config.port)"
+Write-Host "Temporia PC host" -ForegroundColor Cyan
+Write-Host "Using already-running RCCService on TCP port: $RccPort"
+Write-Host "Management API port: $($Config.port)"
 Write-Host "Rendering WebSocket port: $($Config.thumbnailWebsocketPort)"
-Write-Host "Using RCCService: $RccExecutable"
+Write-Host "This script will not launch or terminate RCCService.exe."
 
 if (-not (Test-Path (Join-Path $ProjectRoot "node_modules") -PathType Container)) {
     npm install
@@ -57,4 +79,4 @@ npm run build
 if ($LASTEXITCODE -ne 0) { throw "TypeScript build failed with exit code $LASTEXITCODE" }
 
 npm start
-if ($LASTEXITCODE -ne 0) { throw "Temporia PC RCC host exited with code $LASTEXITCODE" }
+if ($LASTEXITCODE -ne 0) { throw "Temporia PC host exited with code $LASTEXITCODE" }
