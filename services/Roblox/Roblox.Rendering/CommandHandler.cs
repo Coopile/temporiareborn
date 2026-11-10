@@ -23,7 +23,7 @@ namespace Roblox.Rendering
             if (string.IsNullOrWhiteSpace(authorization))
                 throw new ArgumentException("GameServerAuthorization is required for the PC RCC host.", nameof(authorization));
             if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseUri) ||
-                (baseUri.Scheme != Uri.UriSchemeWs && baseUri.Scheme != Uri.UriSchemeWss))
+                (baseUri.Scheme != "ws" && baseUri.Scheme != "wss"))
                 throw new ArgumentException("Render:BaseUrl must use ws:// or wss://.", nameof(baseUrl));
 
             var builder = new UriBuilder(baseUri);
