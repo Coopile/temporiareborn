@@ -194,14 +194,14 @@ public class AdminApiController : ControllerBase
             scheduleInstall();
             return result;
         };
-        window.addEventListener("popstate", scheduleInstall);
-        window.addEventListener("hashchange", scheduleInstall);
+        window.addEventListener(""popstate"", scheduleInstall);
+        window.addEventListener(""hashchange"", scheduleInstall);
     }
 
     install();
     window.setTimeout(scheduleInstall, 180);
     window.setTimeout(scheduleInstall, 650);
-})();";
+})();"";
 
     private bool IsLoggedIn()
     {
