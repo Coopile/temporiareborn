@@ -43,7 +43,7 @@ The script validates the paths and local config, installs npm dependencies, buil
 The PC host needs three separate network paths:
 
 - **Game-server control (HTTP):** the `ip` field in `game-servers.json` should use a secure hostname that forwards to the PC's local control port (example: `3188`). Configure a named Cloudflare Tunnel route to `http://localhost:3188`. The backend calls this as HTTPS on port 443.
-- **Rendering (WebSocket):** Render's `Render:BaseUrl` setting should be a secure WebSocket URL (for example, `wss://your-render-tunnel-hostname`) that forwards to the PC's local WebSocket port `3040`. This is a separate tunnel hostname/route from the HTTP control service. The WebSocket authenticates using the same `GameServerAuthorization` value as the PC host's `authorization`.
+- **Rendering (WebSocket):** add the Render environment variable `Render__BaseUrl` with a secure WebSocket URL (for example, `wss://your-render-tunnel-hostname`) that forwards to the PC's local WebSocket port `3040`. This is a separate tunnel hostname/route from the HTTP control service. The WebSocket authenticates using the same `GameServerAuthorization` value as the PC host's `authorization`.
 - **Game traffic:** the `domain` field is the public hostname or public IP that clients can use to reach the actual game network ports.
 
 The checked-in `services/Roblox/Roblox.Website/game-servers.example.json` shows the expected control/game address shape. The production `game-servers.json` must contain your real control hostname and public game endpoint before the backend can discover the PC host.
@@ -57,8 +57,8 @@ Do not expose the PC's RCC SOAP port or the Node control port directly to the pu
 After the PC host is reachable:
 
 1. Add the real control hostname and public game endpoint to `services/Roblox/Roblox.Website/game-servers.json`.
-2. Set Render's `Render:BaseUrl` to the PC rendering WebSocket URL (for example, `wss://your-render-tunnel-hostname`).
-3. Ensure the Render `GameServerAuthorization` value is the same one in the PC's local `config.json`.
+2. Set Render's `Render__BaseUrl` environment variable to the PC rendering WebSocket URL (for example, `wss://your-render-tunnel-hostname`). The double underscore maps to the .NET `Render:BaseUrl` configuration key.
+3. Ensure the Render `GameServerAuthorization` environment variable is the same one in the PC's local `config.json`.
 4. Commit the backend game-host configuration and deploy the backend on Render.
 
 No frontend change is required just to register the game host.
