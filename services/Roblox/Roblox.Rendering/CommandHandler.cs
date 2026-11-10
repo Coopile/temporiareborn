@@ -183,11 +183,11 @@ namespace Roblox.Rendering
             var token = cancellationToken ?? CancellationToken.None;
             try
             {
-                var connectionWaitStarted = DateTime.UtcNow;
+                var connectionWaitStartedAt = DateTime.UtcNow;
                 while (ws is not { State: WebSocketState.Open })
                 {
                     token.ThrowIfCancellationRequested();
-                    if (DateTime.UtcNow - connectionWaitStarted > TimeSpan.FromMinutes(2))
+                    if (DateTime.UtcNow - connectionWaitStartedAt > TimeSpan.FromMinutes(2))
                         throw new TimeoutException("The PC RCC render host did not connect within two minutes.");
 
                     Writer.Info(LogGroup.GeneralRender, "PC RCC WebSocket is not available; retrying.");
