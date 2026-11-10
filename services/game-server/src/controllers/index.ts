@@ -71,7 +71,7 @@ import getScripts from '../scripts';
 const scripts = getScripts();
 
 import axiosStatic from 'axios';
-import { awaitResult, doesCallbackExist, getResult, resolutionMultiplier } from '../rendering';
+import { doesCallbackExist, getResult, resolutionMultiplier } from '../rendering';
 import { addMessage } from '../discord';
 const axiosClient = axiosStatic.create({
 	headers: {
@@ -431,22 +431,22 @@ export default class CommandHandler extends StdExceptions {
 		const xml = `<?xml version="1.0" encoding="utf-8"?>
 <soap:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
   <soap:Body>
-    <OpenJobEx xmlns="http://roblox.com/">
+    <BatchJobEx xmlns="http://economysimulator.com/">
         <job>
             <id>${jobId}</id>
-            <category>0</category>
+            <category>1</category>
             <cores>1</cores>
             <expirationInSeconds>43200</expirationInSeconds>
         </job>
         <script>
-            <name>GameStart</name>
+            <name>Render</name>
             <script>
 			<![CDATA[
 			${scriptToSend}
 			]]>
 			</script>
         </script>
-    </OpenJobEx>
+    </BatchJobEx>
   </soap:Body>
 </soap:Envelope>`;
 		return {
@@ -754,12 +754,20 @@ export default class CommandHandler extends StdExceptions {
 			url: 'http://localhost:' + rcc.rccReference.port + '/',
 			headers: {
 				'Content-Type': 'text/xml; charset=utf-8',
+				'SOAPAction': 'http://economysimulator.com/BatchJobEx',
 			},
 			data: job.request,
 			timeout: 2 * 60 * 1000,
 		});
-		// wait until over
-		await awaitResult(job.jobId);
+
+		// This RCCService build supports synchronous BatchJobEx, not OpenJobEx.
+		// The Lua script posts its thumbnail to /api/upload-thumbnail-v1 before
+		// BatchJobEx returns, so the result callback is already notified here.
+		const responseBody = typeof result.data === 'string' ? result.data : '';
+		const soapFault = responseBody.match(/<(?:[A-Za-z0-9_-]+:)?faultstring[^>]*>([\\s\\S]*?)<\\/(?:[A-Za-z0-9_-]+:)?faultstring>/i);
+		if (soapFault) {
+			throw new Error('RCCService BatchJobEx failed: ' + soapFault[1].trim());
+		}
 	}
 	
 	private async requestRccThumbnailerClose(rcc: IGameEntry) {
