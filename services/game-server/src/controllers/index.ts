@@ -15,7 +15,7 @@ import http = require('http');
 let myIp = 'UNKNOWN';
 const dockerEnabled: boolean = !conf.dockerDisabled;
 console.log('[info] dockerEnabled:',dockerEnabled);
-const rccPort = conf.rccPort || 63914; // default: 64989
+const rccPort = conf.rccPort || 64990; // externally managed Windows RCCService port
 
 const isPortAvailable = (port: number): Promise<boolean> => {
 	return new Promise((res, rej) => {
@@ -167,10 +167,14 @@ export default class CommandHandler extends StdExceptions {
 	}
 
 	private onStartup() {
-		// The shell cleanup script is Linux/Docker-only. On Windows the host
-		// launches the checked-in RCCService.exe directly and must not try sudo.
-		if (os.platform() === 'win32' || !dockerEnabled) {
-			console.log('[info] skipping Linux RCC cleanup; using the local RCC executable');
+		// Windows uses an RCCService.exe process started manually in its own
+		// console. This Node manager must never start, stop, or replace it.
+		if (os.platform() === 'win32') {
+			console.log('[info] Windows external RCCService mode; expecting 127.0.0.1:' + rccPort + ' and will not launch RCCService.exe');
+			return;
+		}
+		if (!dockerEnabled) {
+			console.log('[info] RCC cleanup disabled; using the configured local RCC executable');
 			return;
 		}
 
@@ -184,16 +188,33 @@ export default class CommandHandler extends StdExceptions {
 	}
 
 	private async startRcc(game: IGameEntry): Promise<void> {
-		// isRccReady call is to check if a dev is already running rcc e.g. for debugging.
-		if (game.rccReference || ( await this.isRccReady(rccPort))) {
-			console.log('[info] rcc already running');
-			if (!game.rccReference) {
-				game.rccReference = {
-					close: () => {},
-					port: rccPort,
-					id: this.randomId(),
-				}
+		if (game.rccReference) return;
+
+		// On Windows, RCCService.exe is deliberately started by the operator:
+		// RCCService.exe -console -port 64990. Reuse that one process and never
+		// spawn or kill another RCCService process from this Node manager.
+		if (os.platform() === 'win32') {
+			if (!(await this.isRccReady(rccPort))) {
+				throw new Error('External RCCService is not responding on 127.0.0.1:' + rccPort + '. Start RCCService.exe manually with -console -port ' + rccPort + ' before starting the game-server host.');
 			}
+			game.rccClosed = false;
+			game.rccReference = {
+				close: () => {},
+				port: rccPort,
+				id: this.randomId(),
+			};
+			console.log('[info] using externally started RCCService on port', rccPort);
+			return;
+		}
+
+		// Reuse an already-running local RCC instance on non-Windows hosts too.
+		if (await this.isRccReady(rccPort)) {
+			console.log('[info] rcc already running');
+			game.rccReference = {
+				close: () => {},
+				port: rccPort,
+				id: this.randomId(),
+			};
 			return;
 		}
 		console.log('[info] looking for port...');
