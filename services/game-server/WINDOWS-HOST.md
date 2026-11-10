@@ -1,6 +1,6 @@
 # Run the Temporia RCC host on your Windows PC
 
-The website backend stays on Render. The Windows PC runs the existing `services/game-server` Node manager and starts the local `services/RCCService/RCCService.exe` processes when Render asks it to create a game or render a thumbnail.
+The website backend stays on Render at `https://www.temporia.fun`. The Windows PC runs the existing `services/game-server` Node manager and starts local `services/RCCService/RCCService.exe` processes when Render asks it to create a game or render a thumbnail.
 
 ## 1. Prepare the PC
 
@@ -10,7 +10,7 @@ The website backend stays on Render. The Windows PC runs the existing `services/
 4. Copy `config.windows.example.json` to `config.json`.
 5. Edit `config.json`:
    - `authorization`: exactly the same secret value as the Render backend's `GameServerAuthorization`.
-   - `baseUrl`: `https://api.temporia.fun`.
+   - `baseUrl`: `https://www.temporia.fun`.
    - `rcc`: absolute path to the `services/RCCService` folder in your clone. Keep the trailing backslash.
    - `content`: absolute path to `services/RCCService/content`. Keep the trailing backslash.
    - `dockerDisabled`: keep this set to `true` so the Windows manager launches `RCCService.exe` directly.
@@ -23,7 +23,7 @@ Do not commit `config.json` or paste either secret into chat. The repository ign
 From PowerShell in `services/game-server`, run:
 
 ```powershell
-.\start-windows.ps1
+.\\start-windows.ps1
 ```
 
 The script builds the TypeScript service and starts it. The default local ports are:
@@ -33,18 +33,18 @@ The script builds the TypeScript service and starts it. The default local ports 
 
 Keep this PowerShell window open while you want games and RCC rendering online.
 
-## 3. Create the two Cloudflare Tunnel hostnames
+## 3. Create the two secure tunnel hostnames
 
-Use two hostnames under your existing domain. These are subdomains; they do not require buying another domain.
+The website remains `www.temporia.fun`. The PC host needs two additional hostnames under the same domain:
 
 | Public hostname | Local service |
 |---|---|
 | `rcc.temporia.fun` | `http://localhost:3189` |
 | `render.temporia.fun` | `http://localhost:3040` |
 
-Cloudflare Tunnel must support WebSocket connections for `render.temporia.fun`. The website backend connects to it over `wss://render.temporia.fun`.
+Configure the HTTP hostname to forward to port `3189` and the WebSocket hostname to port `3040`. The rendering tunnel must support WebSocket connections. The backend connects over `wss://render.temporia.fun`.
 
-Keep both services behind Cloudflare Tunnel. Do not expose the management port directly to the public internet.
+Keep both services behind the secure tunnel. Do not expose the management or RCC SOAP ports directly to the public internet.
 
 ## 4. Configure Render
 
@@ -73,14 +73,14 @@ Edit `services/Roblox/Roblox.Website/game-servers.json` and replace its empty li
 ```
 
 - `ip` is the HTTPS management tunnel. Keep the port as `443`.
-- `domain` is the address the player client uses to reach the actual game process. It must resolve directly to your PC's public IP or another public game-network endpoint. Do not use the proxied RCC management hostname for this field.
+- `domain` is the public address the player client uses to reach the actual game process. It must resolve to a reachable game-network endpoint; do not use the proxied RCC management hostname for this field.
 
-The game server uses ports `53640` through `53649`. Forward those ports on your router to the Windows PC and allow the game's required TCP/UDP traffic through Windows Firewall. A Cloudflare HTTP tunnel for the management API does not automatically tunnel the game's raw network traffic.
+The game server uses ports `53640` through `53649`. Those game ports need to be reachable through the network and Windows Firewall. An HTTP tunnel for management does not automatically tunnel raw game traffic.
 
-After editing `game-servers.json`, deploy the backend again on Render. Keep the PC host running before testing Play.
+After adding the real control hostname and public game endpoint, deploy the backend again on Render. Keep the PC host running before testing Play.
 
 ## Notes
 
 - The checked-in `game-servers.json` starts empty intentionally. Render will not attempt to launch RCC locally or assume that `127.0.0.1` is the PC.
-- If the PC is shut down, sleeps, loses internet, or the host process exits, game starts and rendering will be unavailable until it is running again.
-- The website backend and frontend remain hosted on Render. Only the RCC/game-server worker runs on the PC.
+- If the PC is shut down, sleeps, loses internet, or the host process exits, game starts and rendering are unavailable until it is running again.
+- No frontend change is required for this separate-host setup.
