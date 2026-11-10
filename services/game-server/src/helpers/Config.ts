@@ -12,7 +12,9 @@ interface IWebsiteConfiguration {
 	websiteBotAuth: string;
 }
 
-const conf: Readonly<IWebsiteConfiguration> = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../../config.json')).toString())
+const configPath = require('path').join(__dirname, '../../config.json');
+const configText = require('fs').readFileSync(configPath, 'utf8').replace(/^\uFEFF/, '');
+const conf: Readonly<IWebsiteConfiguration> = JSON.parse(configText);
 export default conf;
 
 assert(typeof conf.authorization, 'string');
