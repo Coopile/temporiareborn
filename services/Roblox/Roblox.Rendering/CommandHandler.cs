@@ -177,20 +177,9 @@ namespace Roblox.Rendering
                 return 0; 
             };
             mux.ReleaseMutex();
-            // Send message
+            // Send message. The listener is always removed in the finally block,
+            // including connection timeouts, cancellation, and socket send failures.
             var bits = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(cmd));
-            var connectionWaitStarted = DateTime.UtcNow;
-            while (ws is not {State: WebSocketState.Open})
-            {
-                if (cancellationToken is { IsCancellationRequested: true })
-                    throw new TaskCanceledException();
-
-                if (DateTime.UtcNow - connectionWaitStarted > TimeSpan.FromMinutes(2))
-                    throw new TimeoutException("The PC RCC render host did not connect within two minutes.");
-
-                Writer.Info(LogGroup.GeneralRender, "PC RCC WebSocket is not available; retrying.");
-                await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken ?? CancellationToken.None);
-            }
             var token = cancellationToken ?? CancellationToken.None;
             try
             {
