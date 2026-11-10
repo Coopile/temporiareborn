@@ -14,65 +14,84 @@ namespace Roblox.Rendering
         private static ClientWebSocket? ws { get; set; }
         private static Dictionary<string, Func<RenderResponse<Stream>,int>> resultListeners { get; } = new();
         private static Uri wsUrl { get; set; }
+        private static readonly SemaphoreSlim sendLock = new(1, 1);
 
         public static void Configure(string baseUrl, string authorization)
         {
-            var url = new Uri(baseUrl + "?key=" + HttpUtility.UrlEncode(authorization));
-            wsUrl = url;
+            if (string.IsNullOrWhiteSpace(baseUrl))
+                throw new ArgumentException("Render:BaseUrl must be a WebSocket URL.", nameof(baseUrl));
+            if (string.IsNullOrWhiteSpace(authorization))
+                throw new ArgumentException("GameServerAuthorization is required for the PC RCC host.", nameof(authorization));
+            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseUri) ||
+                (baseUri.Scheme != Uri.UriSchemeWs && baseUri.Scheme != Uri.UriSchemeWss))
+                throw new ArgumentException("Render:BaseUrl must use ws:// or wss://.", nameof(baseUrl));
 
-            Task.Run(async () =>
-            {
-                await ConnectionManager();
-            });
+            var builder = new UriBuilder(baseUri);
+            var query = HttpUtility.ParseQueryString(builder.Query);
+            query["key"] = authorization;
+            builder.Query = query.ToString();
+            wsUrl = builder.Uri;
+
+            _ = Task.Run(ConnectionManager);
         }
 
         private static async Task ListenForMessages()
         {
-            // allocate 8mb
-            using var memory = MemoryPool<byte>.Shared.Rent(1024 * 1024 * 8);
+            var socket = ws;
+            if (socket == null)
+                return;
 
-            while (true)
+            using var memory = MemoryPool<byte>.Shared.Rent(1024 * 1024);
+            using var message = new MemoryStream();
+
+            while (socket.State == WebSocketState.Open)
             {
                 try
                 {
-                    var result = await ws.ReceiveAsync(memory.Memory, CancellationToken.None);
+                    var result = await socket.ReceiveAsync(memory.Memory, CancellationToken.None);
                     if (result.MessageType == WebSocketMessageType.Close)
                     {
                         Console.WriteLine("[info] Render websocket closed. Re-opening...");
-                        continue;
+                        return;
                     }
 
-                    var msg = Encoding.UTF8.GetString(memory.Memory.Span.Slice(0, result.Count));
-
-                    Console.WriteLine("got ws message. result={0}", msg.Substring(0,75)+"...");
-                    var decoded = JsonSerializer.Deserialize<RenderResponse<string>>(msg);
-                    if (decoded == null)
+                    if (result.MessageType != WebSocketMessageType.Text)
                     {
-                        Console.WriteLine("Got invalid WS message - it was null");
+                        message.SetLength(0);
                         continue;
                     }
+
+                    message.Write(memory.Memory.Span.Slice(0, result.Count));
+                    if (message.Length > 64L * 1024 * 1024)
+                        throw new InvalidOperationException("Render websocket response exceeded the 64 MB limit.");
+                    if (!result.EndOfMessage)
+                        continue;
+
+                    var msg = Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length);
+                    message.SetLength(0);
+
+                    Console.WriteLine("got ws message. result={0}", msg.Length > 75 ? msg.Substring(0, 75) + "..." : msg);
+                    var decoded = JsonSerializer.Deserialize<RenderResponse<string>>(msg);
+                    if (decoded == null || string.IsNullOrWhiteSpace(decoded.id))
+                    {
+                        Console.WriteLine("Got invalid WS message - it was null or had no id");
+                        continue;
+                    }
+
                     var newResponse = new RenderResponse<Stream>()
                     {
                         id = decoded.id,
                         status = decoded.status,
-                        data = null,
+                        data = decoded.data == null ? null : new MemoryStream(Convert.FromBase64String(decoded.data)),
                     };
-
-                    // data is null when statusCode != 200
-                    if (decoded.data != null)
-                    {
-                        var bytes = Convert.FromBase64String(decoded.data);
-                        newResponse.data = new MemoryStream(bytes);
-                    }
 
                     mux.WaitOne();
                     try
                     {
-                        var hasListener = resultListeners.ContainsKey(decoded.id);
-                        if (hasListener)
+                        if (resultListeners.TryGetValue(decoded.id, out var listener))
                         {
-                            resultListeners[decoded.id](newResponse);
                             resultListeners.Remove(decoded.id);
+                            listener(newResponse);
                         }
                         else
                         {
@@ -84,7 +103,7 @@ namespace Roblox.Rendering
                         mux.ReleaseMutex();
                     }
                 }
-                catch (System.Exception e)
+                catch (Exception e)
                 {
                     Console.WriteLine("Got error in ws connection {0}", e.Message);
                     throw;
@@ -98,19 +117,28 @@ namespace Roblox.Rendering
             {
                 try
                 {
+                    ClientWebSocket socket;
                     mux.WaitOne();
-                    ws ??= new ClientWebSocket();
-                    var wsCurrentState = ws.State;
-                    mux.ReleaseMutex();
-                    
-                    if (wsCurrentState is WebSocketState.Aborted or WebSocketState.Closed or WebSocketState.None or WebSocketState.CloseReceived or WebSocketState.CloseSent)
+                    try
                     {
-                        Console.WriteLine("[info] ws connection is in state {0}, so we are re-connecting", ws.State);
-                        mux.WaitOne();
-                        ws = new ClientWebSocket();
-                        mux.ReleaseMutex();
-                        await ws.ConnectAsync(wsUrl, CancellationToken.None);
+                        if (ws == null || ws.State is WebSocketState.Aborted or WebSocketState.Closed or WebSocketState.None or WebSocketState.CloseReceived or WebSocketState.CloseSent)
+                        {
+                            ws?.Dispose();
+                            ws = new ClientWebSocket();
+                        }
+                        socket = ws;
                     }
+                    finally
+                    {
+                        mux.ReleaseMutex();
+                    }
+
+                    if (socket.State != WebSocketState.Open)
+                    {
+                        Console.WriteLine("[info] connecting PC RCC WebSocket host at {0}", wsUrl.Host);
+                        await socket.ConnectAsync(wsUrl, CancellationToken.None);
+                    }
+
                     await ListenForMessages();
                 }
                 catch (Exception e)
@@ -133,7 +161,7 @@ namespace Roblox.Rendering
                 args = arguments,
                 id = id,
             };
-            var res = new TaskCompletionSource<RenderResponse<Stream>>();
+            var res = new TaskCompletionSource<RenderResponse<Stream>>(TaskCreationOptions.RunContinuationsAsynchronously);
             var responseMutex = new Mutex();
             
             // Setup listener
@@ -163,28 +191,78 @@ namespace Roblox.Rendering
                 Writer.Info(LogGroup.GeneralRender, "PC RCC WebSocket is not available; retrying.");
                 await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken ?? CancellationToken.None);
             }
-            await ws.SendAsync(bits, WebSocketMessageType.Text, true, cancellationToken ?? CancellationToken.None);
+            var token = cancellationToken ?? CancellationToken.None;
+            try
+            {
+                var connectionWaitStarted = DateTime.UtcNow;
+                while (ws is not { State: WebSocketState.Open })
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (DateTime.UtcNow - connectionWaitStarted > TimeSpan.FromMinutes(2))
+                        throw new TimeoutException("The PC RCC render host did not connect within two minutes.");
 
-            await using var register = cancellationToken?.Register(() =>
+                    Writer.Info(LogGroup.GeneralRender, "PC RCC WebSocket is not available; retrying.");
+                    await Task.Delay(TimeSpan.FromSeconds(2), token);
+                }
+
+                await sendLock.WaitAsync(token);
+                try
+                {
+                    var socket = ws;
+                    if (socket is not { State: WebSocketState.Open })
+                        throw new WebSocketException("The PC RCC WebSocket disconnected before the command could be sent.");
+                    await socket.SendAsync(bits, WebSocketMessageType.Text, true, token);
+                }
+                finally
+                {
+                    sendLock.Release();
+                }
+
+                using var register = token.Register(() =>
+                {
+                    mux.WaitOne();
+                    try
+                    {
+                        resultListeners.Remove(id);
+                    }
+                    finally
+                    {
+                        mux.ReleaseMutex();
+                    }
+
+                    lock (responseMutex)
+                    {
+                        if (res.TrySetCanceled(token) && command != "Cancel")
+                        {
+                            _ = Task.Run(async () =>
+                            {
+                                try
+                                {
+                                    await SendCommand("Cancel", new List<dynamic> { id }, CancellationToken.None);
+                                }
+                                catch (Exception cancelError)
+                                {
+                                    Writer.Info(LogGroup.GeneralRender, "Could not send render cancellation: {0}", cancelError.Message);
+                                }
+                            });
+                        }
+                    }
+                });
+
+                return await res.Task;
+            }
+            finally
             {
                 mux.WaitOne();
-                resultListeners.Remove(id);
-                mux.ReleaseMutex();
-                // TODO: Would be nice if we could send a message to WS telling it to cancel the task
-                // TrySetCanceled instead of SetCanceled due to WEB-35
-                lock (responseMutex)
+                try
                 {
-                    if (res.TrySetCanceled(cancellationToken.Value) && command != "Cancel")
-                    {
-                        SendCommand("Cancel", new List<dynamic>()
-                        {
-                            id,
-                        }, CancellationToken.None);
-                    }
+                    resultListeners.Remove(id);
                 }
-            });
-            var resp = await res.Task;
-            return resp;
+                finally
+                {
+                    mux.ReleaseMutex();
+                }
+            }
         }
         
         
@@ -267,7 +345,7 @@ namespace Roblox.Rendering
             return await SendCmdWithErrHandlingAsync("ConvertHat", new List<dynamic>()
             {
                 base64EncodedHat,
-            });
+            }, cancellationToken);
         }
         
         public static async Task<Stream> RequestAssetGame(long assetId, int x, int y, CancellationToken? cancellationToken = null)
