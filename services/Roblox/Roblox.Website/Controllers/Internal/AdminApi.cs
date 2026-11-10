@@ -201,7 +201,7 @@ public class AdminApiController : ControllerBase
     install();
     window.setTimeout(scheduleInstall, 180);
     window.setTimeout(scheduleInstall, 650);
-})();"";
+})();";
 
     private bool IsLoggedIn()
     {
