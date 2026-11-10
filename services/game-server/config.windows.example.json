@@ -4,8 +4,8 @@
   "rccPort": 64989,
   "port": 3189,
   "thumbnailWebsocketPort": 3040,
-  "rcc": "C:\\Users\\RYAN PC\\Downloads\\Temporia-Full-Website-Project-2016-Migration-FIXED2\\temporiareborn\\services\\RCCService\\",
-  "content": "C:\\Users\\RYAN PC\\Downloads\\Temporia-Full-Website-Project-2016-Migration-FIXED2\\temporiareborn\\services\\RCCService\\content\\",
+  "rcc": "C:\\PATH\\TO\\temporiareborn\\services\\RCCService\\",
+  "content": "C:\\PATH\\TO\\temporiareborn\\services\\RCCService\\content\\",
   "dockerDisabled": true,
   "websiteBotAuth": "SET_TO_THE_SAME_VALUE_AS_RENDER_BotAuthorization"
 }
