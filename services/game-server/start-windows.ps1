@@ -75,8 +75,11 @@ if (-not (Test-Path (Join-Path $ProjectRoot "node_modules") -PathType Container)
     if ($LASTEXITCODE -ne 0) { throw "npm install failed with exit code $LASTEXITCODE" }
 }
 
-npm run build
+# Merge native npm stdout/stderr inside cmd.exe. Windows PowerShell 5.1 can
+# otherwise turn redirected native stderr (for example npm notices) into a
+# terminating NativeCommandError when this script is run with *> logfile.
+cmd.exe /d /c "npm run build 2>&1"
 if ($LASTEXITCODE -ne 0) { throw "TypeScript build failed with exit code $LASTEXITCODE" }
 
-npm start
+cmd.exe /d /c "npm start 2>&1"
 if ($LASTEXITCODE -ne 0) { throw "Temporia PC host exited with code $LASTEXITCODE" }
