@@ -104,7 +104,7 @@ public class ErrorController : ControllerBase
             errorList.Add(new ErrorResponseEntry
             {
                 code = (int)purchaseFailure.reason,
-                message,
+                message = message,
             });
         }
         else
