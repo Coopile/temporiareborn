@@ -20,7 +20,6 @@ ContentProvider:SetAssetUrl(baseURL .. "/Asset/")
 local Insert = game:GetService("InsertService")
 Insert:SetAssetUrl(baseURL .. "/Asset/?id=%d")
 Insert:SetAssetVersionUrl(baseURL .. "/Asset/?assetversionid=%d")
-game:GetService("Players"):SetChatFilterUrl(baseURL .. "/Game/ChatFilter.ashx")
 
 local function applyMesh(Player, children, limb)
     local ok, msg = pcall(function() 
