@@ -20,7 +20,7 @@ app.use(express.json());
 // RCC's InsertService/ContentProvider cannot attach Temporia's bot-auth header.
 // Keep the proxy on loopback and let this manager add the privileged header.
 app.use(async (req, res, next) => {
-	const isTemporiaAssetRequest = /^\\/(?:asset(?:\\/.*)?|game\\/chatfilter\\.ashx)$/i.test(req.path);
+	const isTemporiaAssetRequest = /^\/(?:asset(?:\/.*)?|game\/chatfilter\.ashx)$/i.test(req.path);
 	if (!isTemporiaAssetRequest) return next();
 
 	const remoteAddress = req.socket.remoteAddress || '';
