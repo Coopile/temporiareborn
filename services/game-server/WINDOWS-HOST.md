@@ -75,24 +75,23 @@ This builds and starts the Node manager. It checks that RCCService is already li
 
 The local ports are:
 
-- `3189`: authenticated game-server management API.
-- `3040`: authenticated rendering WebSocket.
+- `3189`: loopback-only asset proxy and local manager API. Do not expose it publicly.
+- `3040`: rendering WebSocket; this is the only port exposed through Cloudflare Tunnel.
 - `64990`: local RCCService SOAP endpoint; keep it private.
 
 Keep both PowerShell windows open.
 
-## 5. Expose the PC manager through Cloudflare Tunnel
+## 5. Expose only the rendering WebSocket through Cloudflare Tunnel
 
-Use two hostnames under your existing domain:
+Use the existing hostname:
 
 | Public hostname | Local service |
 |---|---|
-| `rcc.temporia.fun` | `http://localhost:3189` |
-| `render.temporia.fun` | `http://localhost:3040` |
+| `render.temporia.fun` | `http://127.0.0.1:3040` |
 
-Enable WebSocket support for the rendering hostname. The backend connects to it using `wss://render.temporia.fun`.
+Enable WebSocket support. The backend connects using `wss://render.temporia.fun`.
 
-Do **not** create a public tunnel for port `64990`. Only the PC's local Node manager should talk to RCCService.
+Do **not** create public tunnels for ports `3189` or `64990`. RCC accesses the local asset proxy on port `3189`; only the PC's rendering WebSocket is public.
 
 ## 6. Configure Render
 
@@ -104,30 +103,7 @@ On the backend Render service, set:
 
 The backend uses `GameServerAuthorization` for the rendering WebSocket key.
 
-## 7. Configure the game-server host list
-
-Edit `services/Roblox/Roblox.Website/game-servers.json` and replace its empty list with your management tunnel and public game endpoint:
-
-```json
-{
-  "GameServers": [
-    {
-      "domain": "YOUR_PUBLIC_GAME_HOST_OR_IP",
-      "ip": "rcc.temporia.fun:443",
-      "maxServerCount": 5
-    }
-  ]
-}
-```
-
-- `ip` is the HTTPS management tunnel; keep port `443`.
-- `domain` is the public endpoint players use for game traffic. It is not the management hostname.
-
-The game-server code allocates game ports `53640` through `53649`. These game ports must be reachable from players using the network protocol required by the client. The management tunnel does not automatically carry game traffic.
-
-After configuring the real management host and public game endpoint, deploy the backend on Render. Keep both PC processes online before testing.
-
-## Troubleshooting
+## 7. Rendering-only scope\n\nThis setup is for avatar and asset rendering. Do not configure a public game-server endpoint or expose the manager API for this workflow.\n\n## Troubleshooting
 
 - **RCCService port test fails:** check that the first PowerShell window is still running `RCCService.exe -console -port 64990`.
 - **The PC manager says RCCService is not responding:** confirm `rccPort` is exactly `64990` and the port test succeeds.
