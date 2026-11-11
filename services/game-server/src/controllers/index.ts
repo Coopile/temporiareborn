@@ -431,7 +431,7 @@ export default class CommandHandler extends StdExceptions {
 		const xml = `<?xml version="1.0" encoding="utf-8"?>
 <soap:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
   <soap:Body>
-    <BatchJobEx xmlns="http://economysimulator.com/">
+    <BatchJobEx xmlns="http://roblox.com/">
         <job>
             <id>${jobId}</id>
             <category>1</category>
@@ -445,6 +445,7 @@ export default class CommandHandler extends StdExceptions {
 			${scriptToSend}
 			]]>
 			</script>
+            <arguments />
         </script>
     </BatchJobEx>
   </soap:Body>
@@ -754,7 +755,7 @@ export default class CommandHandler extends StdExceptions {
 			url: 'http://localhost:' + rcc.rccReference.port + '/',
 			headers: {
 				'Content-Type': 'text/xml; charset=utf-8',
-				'SOAPAction': 'http://economysimulator.com/BatchJobEx',
+				'SOAPAction': 'http://roblox.com/BatchJobEx',
 			},
 			data: job.request,
 			timeout: 2 * 60 * 1000,
