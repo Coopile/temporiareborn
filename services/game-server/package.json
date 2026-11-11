@@ -1,7 +1,7 @@
 {
     "name": "game-server",
     "version": "1.0.0",
-    "description": "Rcc manager for game servers exclusively (no rendering support)",
+    "description": "Temporia local RCC manager for avatar and asset rendering",
     "main": "index.js",
     "scripts": {
         "dev": "nodemon -r --ignore --exec ts-node-dev src/index.ts",
