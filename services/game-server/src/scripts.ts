@@ -4,6 +4,7 @@ import path =require('path');
 import conf from './helpers/Config';
 
 const env = conf.baseUrl.indexOf('localhost') !== -1 ? 'development' : 'production';
+const assetProxyBaseUrl = 'http://127.0.0.1:' + conf.port;
 console.log('Env =',env);
 
 const scripts: Record<string, string> = {
@@ -29,7 +30,7 @@ for (const s in scripts) {
 		// .replace(/UPLOAD_URL_HERE/g, (dockerEnabled ? 'http://host.docker.internal' : 'http://127.0.0.1:') + conf.port + '/api/upload-thumbnail-v1')
 		.replace(/UPLOAD_URL_HERE/g, 'http://127.0.0.1:' + conf.port + '/api/upload-thumbnail-v1')
 		.replace(/AccessKey/g, conf.authorization.replace('"', '\\"'))
-		.replace(/local baseURL = "http:\/\/localhost";/g, `local baseURL = "${conf.baseUrl}";`)
+		.replace(/local baseURL = "http:\/\/localhost";/g, `local baseURL = "${assetProxyBaseUrl}";`)
 }
 
 export default () => {
