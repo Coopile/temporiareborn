@@ -71,7 +71,6 @@ end
     game:GetService("InsertService"):SetAssetUrl(baseURL .. "/Asset/?id=%d")
     pcall(function() game:GetService("ScriptInformationProvider"):SetAssetUrl(baseURL .. "/Asset/") end)
     game:GetService("ContentProvider"):SetBaseUrl(baseURL .. "/")
-    game:GetService("Players"):SetChatFilterUrl(baseURL .. "/Game/ChatFilter.ashx")
     local Insert = game:GetService("InsertService")
     game:GetService("InsertService"):SetAssetUrl(baseURL .. "/Asset/?id=%d")
 	game:GetService("InsertService"):SetAssetVersionUrl(baseURL .. "/Asset/?assetversionid=%d")
