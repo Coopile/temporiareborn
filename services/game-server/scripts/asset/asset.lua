@@ -1,4 +1,4 @@
-local assetId = {1234};
+local assetIds = {1234};
 local jobId = "InsertJobIdHere";
 local mode = "R6";
 local baseURL = "http://localhost";
@@ -15,12 +15,16 @@ game:GetService('ThumbnailGenerator').GraphicsMode = 2;
 HttpService.HttpEnabled = true;
 ScriptContext.ScriptsDisabled = true
 Lighting.Outlines = false
-ContentProvider:SetBaseUrl('http://localhost')
+ContentProvider:SetBaseUrl(baseURL .. "/")
+ContentProvider:SetAssetUrl(baseURL .. "/Asset/")
+local Insert = game:GetService("InsertService")
+Insert:SetAssetUrl(baseURL .. "/Asset/?id=%d")
+Insert:SetAssetVersionUrl(baseURL .. "/Asset/?assetversionid=%d")
 
     local function render()
         local model = Instance.new("Model");
-        for _, assetId in pairs(assetId) do
-            local asset = game:GetService("InsertService"):LoadAsset(assetId)
+        for _, requestedAssetId in pairs(assetIds) do
+            local asset = Insert:LoadAsset(requestedAssetId)
             for _, child in pairs(asset:GetChildren()) do
                 child.Parent = model;
             end
@@ -45,7 +49,7 @@ ContentProvider:SetBaseUrl('http://localhost')
         local ok, data = pcall(function()
             return HttpService:PostAsync(uploadURL, HttpService:JSONEncode({
                 ['type'] = 'Asset',
-                ['assetId'] = assetId,
+                ['assetId'] = assetIds[1],
                 ['thumbnail'] = encoded,
                 ['accessKey'] = "AccessKey",
                 ['jobId'] = jobId,
