@@ -5,12 +5,14 @@ const outDir = path.join(__dirname, './out/');
 if (!fs.existsSync(outDir)) {
     fs.mkdirSync(outDir);
 }
-const illumina = 1095;
-const emp = 4263;
-const skeleton = 4325;
+const assetId = Number(process.argv[2]);
+if (!Number.isSafeInteger(assetId) || assetId <= 0) {
+    console.error('Usage: node tests/asset.js <TemporiaAssetId>');
+    process.exit(1);
+}
 
 console.log('send');
-ws('GenerateThumbnailAsset', [skeleton]).then(res => {
+ws('GenerateThumbnailAsset', [assetId]).then(res => {
     console.log('ok?')
     const icon = res.data;
     // console.log('ok', icon);
