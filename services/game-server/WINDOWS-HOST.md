@@ -30,7 +30,7 @@ Set the following values in `config.json`:
 
 - `authorization`: exactly the same secret value as Render's `GameServerAuthorization`.
 - `websiteBotAuth`: exactly the same secret value as Render's `BotAuthorization`.
-- `baseUrl`: `https://www.temporia.fun`.
+- `baseUrl`: `https://api.temporia.fun` (the RCC worker must download `/Asset` content from the .NET API; `www.temporia.fun` is the website frontend).
 - `rccPort`: `64990`.
 - `port`: `3189`.
 - `thumbnailWebsocketPort`: `3040`.
