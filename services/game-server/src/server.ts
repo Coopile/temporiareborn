@@ -32,21 +32,36 @@ app.use(async (req, res, next) => {
 	}
 
 	try {
-		const upstreamUrl = new URL(req.originalUrl, conf.baseUrl).toString();
-		const upstream = await axiosStatic.request({
-			method: req.method,
-			url: upstreamUrl,
-			responseType: 'arraybuffer',
-			headers: {
-				'bot-auth': conf.websiteBotAuth,
-				'user-agent': 'TemporiaRCC/1.0',
-				'requester': 'server',
-				'accept': req.headers.accept || '*/*',
-			},
-			timeout: 60000,
-			maxRedirects: 5,
-			validateStatus: () => true,
-		});
+		let upstreamUrl = new URL(req.originalUrl, conf.baseUrl);
+		const temporiaOrigin = new URL(conf.baseUrl).origin;
+		let upstream: any;
+		for (let redirectCount = 0; redirectCount <= 4; redirectCount++) {
+			upstream = await axiosStatic.request({
+				method: req.method,
+				url: upstreamUrl.toString(),
+				responseType: 'arraybuffer',
+				headers: {
+					'bot-auth': conf.websiteBotAuth,
+					'user-agent': 'TemporiaRCC/1.0',
+					'requester': 'server',
+					'accept': req.headers.accept || '*/*',
+				},
+				timeout: 60000,
+				maxRedirects: 0,
+				validateStatus: () => true,
+			});
+			const location = upstream.headers['location'];
+			if (upstream.status < 300 || upstream.status >= 400 || !location) break;
+			const nextUrl = new URL(location, upstreamUrl);
+			// Never forward the private bot-auth secret to a non-Temporia host.
+			if (nextUrl.origin !== temporiaOrigin) {
+				return res.status(404).send('Asset is not hosted by Temporia').end();
+			}
+			upstreamUrl = nextUrl;
+		}
+		if (!upstream || (upstream.status >= 300 && upstream.status < 400 && upstream.headers['location'])) {
+			return res.status(502).send('Too many Temporia asset redirects').end();
+		}
 		res.status(upstream.status);
 		const contentType = upstream.headers['content-type'];
 		if (contentType) res.setHeader('Content-Type', contentType);
