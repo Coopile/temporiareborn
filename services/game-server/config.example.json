@@ -1,6 +1,6 @@
 {
   "authorization": "SET_TO_RENDER_GameServerAuthorization",
-  "baseUrl": "https://www.temporia.fun",
+  "baseUrl": "https://api.temporia.fun",
   "rccPort": 64990,
   "port": 3189,
   "thumbnailWebsocketPort": 3040,
