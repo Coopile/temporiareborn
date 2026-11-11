@@ -103,12 +103,16 @@ On the backend Render service, set:
 
 The backend uses `GameServerAuthorization` for the rendering WebSocket key.
 
-## 7. Rendering-only scope\n\nThis setup is for avatar and asset rendering. Do not configure a public game-server endpoint or expose the manager API for this workflow.\n\n## Troubleshooting
+## 7. Rendering-only scope
+
+This setup is for avatar and asset rendering. Do not configure a public game-server endpoint or expose the manager API for this workflow.
+
+## Troubleshooting
 
 - **RCCService port test fails:** check that the first PowerShell window is still running `RCCService.exe -console -port 64990`.
 - **The PC manager says RCCService is not responding:** confirm `rccPort` is exactly `64990` and the port test succeeds.
 - **Node manager cannot start:** check Node.js, npm, then the output of `npm run build`.
-- **Render cannot connect:** verify both Cloudflare routes, `Render__BaseUrl`, and matching authorization values.
-- **Players cannot join:** the HTTP/WebSocket tunnels do not expose raw game ports; check the public game endpoint and network/firewall rules.
+- **Render cannot connect:** verify the `render.temporia.fun` Cloudflare route, `Render__BaseUrl`, and matching authorization values.
+- **Asset requests fail:** confirm local `config.json` uses `https://api.temporia.fun` and `websiteBotAuth` matches the backend's `BotAuthorization`.
 
-The website and backend remain hosted on Render. The Windows PC runs RCCService and the separate Node manager only.
+The website and API remain hosted on Render. The Windows PC runs the RCC process and the separate local rendering manager.
