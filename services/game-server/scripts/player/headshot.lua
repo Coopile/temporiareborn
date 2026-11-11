@@ -69,7 +69,7 @@ end
     ContentProvider:SetBaseUrl('http://localhost')
     game:GetService("ContentProvider"):SetAssetUrl(baseURL .. "/Asset/")
     game:GetService("InsertService"):SetAssetUrl(baseURL .. "/Asset/?id=%d")
-    pcall(function() game:GetService("ScriptInformationProvider"):SetAssetUrl(url .. "/Asset/") end)
+    pcall(function() game:GetService("ScriptInformationProvider"):SetAssetUrl(baseURL .. "/Asset/") end)
     game:GetService("ContentProvider"):SetBaseUrl(baseURL .. "/")
     game:GetService("Players"):SetChatFilterUrl(baseURL .. "/Game/ChatFilter.ashx")
     local Insert = game:GetService("InsertService")
