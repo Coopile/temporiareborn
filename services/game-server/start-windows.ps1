@@ -24,6 +24,18 @@ foreach ($Name in @("authorization", "baseUrl", "rcc", "content", "websiteBotAut
     }
 }
 
+try {
+    $BaseUri = [Uri]([string]$Config.baseUrl)
+    if (-not $BaseUri.IsAbsoluteUri -or $BaseUri.Scheme -notin @("http", "https")) {
+        throw "baseUrl must be an absolute HTTP or HTTPS URL."
+    }
+} catch {
+    throw "config.json baseUrl must be a valid backend API URL (for example https://api.temporia.fun)."
+}
+if ($BaseUri.Host -ieq "www.temporia.fun") {
+    throw "Set config.json baseUrl to https://api.temporia.fun. www.temporia.fun is the frontend, not the asset API."
+}
+
 if ($Config.dockerDisabled -ne $true) {
     throw "Set dockerDisabled to true for this Windows PC host."
 }
