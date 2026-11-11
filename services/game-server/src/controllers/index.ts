@@ -434,9 +434,9 @@ export default class CommandHandler extends StdExceptions {
     <BatchJobEx xmlns="http://roblox.com/">
         <job>
             <id>${jobId}</id>
+            <expirationInSeconds>43200</expirationInSeconds>
             <category>1</category>
             <cores>1</cores>
-            <expirationInSeconds>43200</expirationInSeconds>
         </job>
         <script>
             <name>Render</name>
