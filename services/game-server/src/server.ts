@@ -32,8 +32,14 @@ app.use(async (req, res, next) => {
 	}
 
 	try {
+		if (!req.originalUrl.startsWith('/') || req.originalUrl.startsWith('//')) {
+			return res.status(400).send('Invalid asset path').end();
+		}
 		let upstreamUrl = new URL(req.originalUrl, conf.baseUrl);
 		const temporiaOrigin = new URL(conf.baseUrl).origin;
+		if (upstreamUrl.origin !== temporiaOrigin) {
+			return res.status(400).send('Invalid asset host').end();
+		}
 		let upstream: any;
 		for (let redirectCount = 0; redirectCount <= 4; redirectCount++) {
 			upstream = await axiosStatic.request({
