@@ -20,6 +20,13 @@
             }
             <p>Fill out the form below to report an abusive player. Make sure you read all fields carefully - if your report is invalid, it will be deleted. We will try to act on your report as soon as possible.</p>
             <form class="mt-4" method="POST">
+                <input type="hidden" name="targetType" value="@(Model.targetType ?? "")" />
+                <input type="hidden" name="targetId" value="@(Model.targetId ?? "")" />
+                <input type="hidden" name="returnUrl" value="@(Model.returnUrl ?? "")" />
+                @if (!string.IsNullOrEmpty(Model.targetType) && !string.IsNullOrEmpty(Model.targetId))
+                {
+                    <p class="alert alert-info">Reporting @Model.targetType ID: @Model.targetId</p>
+                }
                 <label>Select a Report Reason</label>
                 <select class="form-control" name="reportReason">
                     <option value="None">None</option>
