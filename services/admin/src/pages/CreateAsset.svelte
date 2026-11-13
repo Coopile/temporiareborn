@@ -41,7 +41,7 @@
 		}
 	});
 	let assetTypeId = "";
-	$: isImageAsset = assetTypeId === "1" || assetTypeId === "13";
+	$: isImageAsset = ["1", "2", "13", "18"].includes(assetTypeId);
 </script>
 
 <svelte:head>
