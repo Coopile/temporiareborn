@@ -109,7 +109,8 @@ Roblox.Services.Cache.Configure(redisConnectionString);
 Roblox.Configuration.CdnBaseUrl = configuration.GetSection("CdnBaseUrl").Value;
 Roblox.Configuration.SupabaseUrl = configuration["SUPABASE_URL"] ?? string.Empty;
 Roblox.Configuration.SupabaseServiceRoleKey = configuration["SUPABASE_SERVICE_ROLE_KEY"] ?? string.Empty;
-Roblox.Configuration.SupabaseStorageBucket = configuration["SUPABASE_STORAGE_BUCKET"] ?? "temporia-assets";
+var supabaseBucket = configuration["SUPABASE_STORAGE_BUCKET"];
+Roblox.Configuration.SupabaseStorageBucket = string.IsNullOrWhiteSpace(supabaseBucket) ? "temporia-assets" : supabaseBucket.Trim();
 if (string.IsNullOrWhiteSpace(Roblox.Configuration.SupabaseUrl) !=
     string.IsNullOrWhiteSpace(Roblox.Configuration.SupabaseServiceRoleKey))
 {
