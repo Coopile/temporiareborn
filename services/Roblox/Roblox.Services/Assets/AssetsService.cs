@@ -599,7 +599,7 @@ public class AssetsService : ServiceBase, IService
         if (string.IsNullOrWhiteSpace(imageVersion.contentUrl) &&
             imageVersion.contentId > 0)
         {
-            imageVersion = await GetLatestAssetVersion(imageVersion.contentId.Value);
+            imageVersion = await GetLatestAssetVersion(imageVersion.contentId);
         }
 
         if (string.IsNullOrWhiteSpace(imageVersion.contentUrl))
