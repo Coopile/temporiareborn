@@ -73,6 +73,14 @@ public class AssetsService : ServiceBase, IService
             throw new ArgumentException("GetAssetContent error 1");
         }
         
+        // Prefer persistent object storage. Keep local-file fallback for local development.
+        if (SupabaseStorage.IsConfigured)
+        {
+            var storedAsset = await SupabaseStorage.DownloadAsync("assets/" + key);
+            if (storedAsset != null)
+                return storedAsset;
+        }
+
         var fullPath = Configuration.AssetDirectory + key;
         for (var i = 0; i < 10; i++)
         {
@@ -122,6 +130,16 @@ public class AssetsService : ServiceBase, IService
         }
 
         var outPath = directory + hash;
+        if (SupabaseStorage.IsConfigured)
+        {
+            var objectPath = GetStorageObjectPath(directory, hash);
+            await using var memory = new MemoryStream();
+            content.Position = 0;
+            await content.CopyToAsync(memory);
+            await SupabaseStorage.UploadAsync(objectPath, memory.ToArray(), GetStorageContentType(extension));
+            return plainHash;
+        }
+
         // We got our hash now. Check if the file already exists.
         if (File.Exists(outPath))
         {
@@ -136,6 +154,31 @@ public class AssetsService : ServiceBase, IService
         // Done
         return plainHash;
     }
+    private static string GetStorageObjectPath(string? directory, string fileName)
+    {
+        var normalizedDirectory = (directory ?? Configuration.StorageDirectory).TrimEnd('/', '\\');
+        if (normalizedDirectory.Equals(Configuration.AssetDirectory.TrimEnd('/', '\\'), StringComparison.Ordinal))
+            return "assets/" + fileName;
+        if (normalizedDirectory.Equals(Configuration.ThumbnailsDirectory.TrimEnd('/', '\\'), StringComparison.Ordinal))
+            return "thumbnails/" + fileName;
+        if (normalizedDirectory.Equals(Configuration.GroupIconsDirectory.TrimEnd('/', '\\'), StringComparison.Ordinal))
+            return "group-icons/" + fileName;
+        return "storage/" + fileName;
+    }
+
+    private static string GetStorageContentType(string? extension)
+    {
+        return extension?.ToLowerInvariant() switch
+        {
+            "png" => "image/png",
+            "jpg" or "jpeg" => "image/jpeg",
+            "gif" => "image/gif",
+            "webp" => "image/webp",
+            "wav" => "audio/wav",
+            _ => "application/octet-stream",
+        };
+    }
+
     public Task DeleteAssetContent(string key, string? directory = null)
     {
         if (key.Contains('/', StringComparison.Ordinal))
@@ -145,6 +188,9 @@ public class AssetsService : ServiceBase, IService
         }
         
         directory ??= Configuration.AssetDirectory;
+
+        if (SupabaseStorage.IsConfigured)
+            return SupabaseStorage.DeleteAsync(GetStorageObjectPath(directory, key));
 
         var fullPath = directory + key;
         while (true)
