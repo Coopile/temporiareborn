@@ -597,7 +597,7 @@ public class AssetsService : ServiceBase, IService
         // separate Image asset through content_id. New direct image uploads keep
         // their file in content_url. Support both storage layouts.
         if (string.IsNullOrWhiteSpace(imageVersion.contentUrl) &&
-            imageVersion.contentId.HasValue && imageVersion.contentId.Value > 0)
+            imageVersion.contentId > 0)
         {
             imageVersion = await GetLatestAssetVersion(imageVersion.contentId.Value);
         }
