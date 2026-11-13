@@ -31,7 +31,7 @@ public class ThumbnailsService : ServiceBase, IService
         var outOfDate = await GetPlacesWithOutOfDateAutoGenThumbnails();
         var t = DateTime.UtcNow.Subtract(TimeSpan.FromMinutes(5));
         var query = await db.QueryAsync<Dto.Assets.AssetIdWithType>(
-            "SELECT asset.id as assetId, asset.asset_type as assetType FROM asset LEFT JOIN asset_thumbnail t on asset.id = t.asset_id WHERE t.content_url IS NULL AND asset.updated_at <= :dt AND asset.asset_type = ANY(:ids)", new
+            "SELECT asset.id as assetId, asset.asset_type as assetType FROM asset LEFT JOIN asset_thumbnail t on asset.id = t.asset_id WHERE (t.content_url IS NULL OR t.moderation_status IS DISTINCT FROM asset.moderation_status) AND asset.updated_at <= :dt AND asset.asset_type = ANY(:ids)", new
             {
                 ids = new List<Models.Assets.Type>()
                 {
