@@ -57,6 +57,8 @@ public class FrontendProxyMiddleware
         "/thumbs/avatar.ashx",
         "/thumbs/avatar-headshot.ashx",
         "/thumbs/asset.ashx",
+        "/images/thumbnails/",
+        "/images/groups/",
         "/user-sponsorship/",
         "/users/inventory/list-json",
         "/users/favorites/list-json",
