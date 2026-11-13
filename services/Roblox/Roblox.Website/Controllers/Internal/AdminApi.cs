@@ -2221,7 +2221,7 @@ Thank you for your understanding,
         if (request.rbxm != null)
         {
             var fileData = request.rbxm.OpenReadStream();
-            if (request.assetTypeId is Type.Image or Type.Decal)
+            if (request.assetTypeId is Type.Image or Type.Decal or Type.TeeShirt or Type.Face)
             {
                 var validImage = false;
                 try
@@ -2234,7 +2234,7 @@ Thank you for your understanding,
                 }
 
                 if (!validImage)
-                    throw new StaffException("Image and decal items must use a valid PNG or JPEG image.");
+                    throw new StaffException("Image, decal, face, and T-shirt items must use a valid PNG or JPEG image.");
             }
             else if (request.assetTypeId != Type.Audio)
             {
