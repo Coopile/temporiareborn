@@ -591,15 +591,26 @@ public class AssetsService : ServiceBase, IService
     private async Task CreateRawImageThumbnail(long assetId, CancellationToken? cancellationToken = null)
     {
         var latestVersion = await GetLatestAssetVersion(assetId);
-        if (string.IsNullOrWhiteSpace(latestVersion.contentUrl))
-            throw new Exception("Latest asset version has no contentUrl");
+        var imageVersion = latestVersion;
+
+        // T-Shirt assets created through the classic clothing flow reference a
+        // separate Image asset through content_id. New direct image uploads keep
+        // their file in content_url. Support both storage layouts.
+        if (string.IsNullOrWhiteSpace(imageVersion.contentUrl) &&
+            imageVersion.contentId.HasValue && imageVersion.contentId.Value > 0)
+        {
+            imageVersion = await GetLatestAssetVersion(imageVersion.contentId.Value);
+        }
+
+        if (string.IsNullOrWhiteSpace(imageVersion.contentUrl))
+            throw new Exception("Latest image asset version has no contentUrl");
 
         var token = cancellationToken ?? CancellationToken.None;
-        await using var originalImage = await GetAssetContent(latestVersion.contentUrl);
+        await using var originalImage = await GetAssetContent(imageVersion.contentUrl);
         using var image = await Image.LoadAsync(originalImage, token);
 
-        // Decals and image assets are already image files. Generate their preview
-        // directly with ImageSharp so they do not depend on the RCC thumbnail service.
+        // Image, Decal, Face and T-Shirt previews use the uploaded image itself.
+        // This avoids requiring RCC just to display an image-based asset thumbnail.
         image.Mutate(context => context
             .AutoOrient()
             .Resize(new ResizeOptions
@@ -613,8 +624,14 @@ public class AssetsService : ServiceBase, IService
         thumbnailStream.Position = 0;
 
         var key = await UploadAssetContent(thumbnailStream, Configuration.ThumbnailsDirectory, "png");
+        var moderationStatusValue = await db.QuerySingleOrDefaultAsync<int?>(
+            "SELECT moderation_status FROM asset WHERE id = :id",
+            new { id = assetId });
+        if (!moderationStatusValue.HasValue)
+            throw new RecordNotFoundException("Asset " + assetId + " does not exist");
+
         await InsertOrReplaceThumbnail(assetId, latestVersion.assetVersionId, key,
-            ModerationStatus.AwaitingApproval);
+            (ModerationStatus)moderationStatusValue.Value);
     }
 
     private async Task CreateClothingThumbnail(long assetId, Models.Assets.Type assetType, CancellationToken? cancellationToken = null)
@@ -664,7 +681,8 @@ public class AssetsService : ServiceBase, IService
                 thumbRequests.Add(CreateRawImageThumbnail(assetId, cancellationToken));
                 break;
             case Models.Assets.Type.Face:
-                thumbRequests.Add(CreateAssetTextureThumbnail(assetId, assetType, cancellationToken));
+            case Models.Assets.Type.TeeShirt:
+                thumbRequests.Add(CreateRawImageThumbnail(assetId, cancellationToken));
                 break;
             // clothing
             case Models.Assets.Type.Shirt:
@@ -685,9 +703,7 @@ public class AssetsService : ServiceBase, IService
             case Models.Assets.Type.Package:
                 thumbRequests.Add(CreatePackageThumbnail(assetId, cancellationToken));
                 break;
-            case Models.Assets.Type.TeeShirt:
-                thumbRequests.Add(CreateTeeShirtThumbnail(assetId, cancellationToken));
-                break;
+
             // items without custom icons
             case Models.Assets.Type.Animation:
             case Models.Assets.Type.Audio:
