@@ -551,15 +551,20 @@ public class AvatarService : ServiceBase, IService
         // Now, update the avatar. This returns a hash
         var avatarHash = await UpdateUserAvatar(userId, colors, assetIds);
         // Get our image urls
-        var thumbnailUrl = $"/images/thumbnails/{avatarHash}_thumbnail.png";
-        var headshotUrl = $"/images/thumbnails/{avatarHash}_headshot.png";
+        var thumbnailFileName = $"{avatarHash}_thumbnail.png";
+        var headshotFileName = $"{avatarHash}_headshot.png";
+        var thumbnailUrl = $"/images/thumbnails/{thumbnailFileName}";
+        var headshotUrl = $"/images/thumbnails/{headshotFileName}";
         if (!forceRedraw)
         {
-            // Check if the hash exists already - If they do, we can skip rendering!
-            if (File.Exists(Configuration.PublicDirectory + thumbnailUrl) &&
-                File.Exists(Configuration.PublicDirectory + headshotUrl))
+            // Use persistent storage when configured; local files remain supported for development.
+            var thumbnailsExist = SupabaseStorage.IsConfigured
+                ? await SupabaseStorage.ExistsAsync("thumbnails/" + thumbnailFileName) &&
+                  await SupabaseStorage.ExistsAsync("thumbnails/" + headshotFileName)
+                : File.Exists(Configuration.ThumbnailsDirectory + thumbnailFileName) &&
+                  File.Exists(Configuration.ThumbnailsDirectory + headshotFileName);
+            if (thumbnailsExist)
             {
-                // Since both files exist, we can just update the URL and exit
                 await UpdateUserAvatarImages(userId, headshotUrl, thumbnailUrl);
                 return;
             }
@@ -621,7 +626,10 @@ public class AvatarService : ServiceBase, IService
             string filename = $"{avatarHash}_headshot.png";
             string ResizedImage = await GetResizedImageFromBase64(headshotResult, 150, 150);
             byte[] BinaryData = Convert.FromBase64String(ResizedImage);
-            await File.WriteAllBytesAsync($"{Configuration.ThumbnailsDirectory}{filename}", BinaryData);
+            if (SupabaseStorage.IsConfigured)
+                await SupabaseStorage.UploadAsync("thumbnails/" + filename, BinaryData, "image/png");
+            else
+                await File.WriteAllBytesAsync($"{Configuration.ThumbnailsDirectory}{filename}", BinaryData);
         }
         catch (Exception e)
         {
@@ -633,7 +641,10 @@ public class AvatarService : ServiceBase, IService
             string filename = $"{avatarHash}_thumbnail.png";
             string ResizedImage = await GetResizedImageFromBase64(thumbnailResult, 352, 352);
             byte[] BinaryData = Convert.FromBase64String(ResizedImage);
-            await File.WriteAllBytesAsync($"{Configuration.ThumbnailsDirectory}{filename}", BinaryData);
+            if (SupabaseStorage.IsConfigured)
+                await SupabaseStorage.UploadAsync("thumbnails/" + filename, BinaryData, "image/png");
+            else
+                await File.WriteAllBytesAsync($"{Configuration.ThumbnailsDirectory}{filename}", BinaryData);
         }
         catch (Exception e)
         {
