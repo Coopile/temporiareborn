@@ -32,7 +32,7 @@ public static class TextModeration
         "cunt", "cunts", "dick", "dicks", "cock", "cocks",
         "piss", "pissed", "pissy", "slut", "sluts", "whore", "whores",
         "nigger", "nigga", "kike", "faggot", "fag", "tranny", "dyke",
-        "porn", "hentai", "rape", "hitler"
+        "porn", "hentai", "rape", "hitler", "horny", "ngga", "nga", "nigge", "nigg", "nig", "kkk", "fggot", "fgot", "pussy", "pssy", "psy", "puss", "puh", "porn", "cp" 
     };
 
     // Also recognize words spaced or punctuated between letters (for example, "s h i t").
