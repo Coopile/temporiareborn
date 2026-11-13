@@ -81,7 +81,7 @@ public class AdminApiController : ControllerBase
         if (!typeSelect || !fileInput || !fileLabel) return;
 
         const updateHint = () => {
-            const isImage = typeSelect.value === ""1"" || typeSelect.value === ""13"";
+            const isImage = [""1"", ""2"", ""13"", ""18""].includes(typeSelect.value);
             const labelText = isImage ? ""PNG or JPG image file"" : "".RBXM File"";
             const acceptedTypes = isImage ? ""image/png,image/jpeg,.png,.jpg,.jpeg"" : "".rbxm,.rbxmx"";
             if (fileLabel.textContent !== labelText) fileLabel.textContent = labelText;
