@@ -4,7 +4,7 @@ import { getBaseUrl } from "../../lib/request";
 import { reportImageFail } from "../../services/metrics";
 import { multiGetUserHeadshots } from "../../services/thumbnails";
 
-const EMPTY_HEADSHOT = "/img/empty.png";
+const EMPTY_HEADSHOT = "/img/profile-placeholder.svg";
 
 const useStyles = createUseStyles({
   image: {
