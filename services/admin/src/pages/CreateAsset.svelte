@@ -8,11 +8,24 @@
 	const getUploadErrorMessage = (error: any): string => {
 		const data = error && error.response ? error.response.data : null;
 		if (typeof data === "string" && data.trim()) return data.trim().slice(0, 1200);
-		if (data && Array.isArray(data.errors) && data.errors.length) {
-			const first = data.errors[0];
-			if (first && (first.message || first.title || first.code)) {
-				return String(first.message || first.title || first.code);
+
+		// ASP.NET [ApiController] validation errors are usually returned as an
+		// object keyed by field name, not as an array.
+		if (data && data.errors && typeof data.errors === "object") {
+			const messages: string[] = [];
+			for (const [field, value] of Object.entries(data.errors)) {
+				const fieldMessages = Array.isArray(value) ? value : [value];
+				for (const message of fieldMessages) {
+					if (message) messages.push(field + ": " + String(message));
+				}
 			}
+			if (messages.length) return messages.join(" | ").slice(0, 1200);
+		}
+		if (data && Array.isArray(data.errors) && data.errors.length) {
+			const messages = data.errors.map((entry: any) =>
+				String(entry && (entry.message || entry.title || entry.code) || entry)
+			);
+			if (messages.length) return messages.join(" | ").slice(0, 1200);
 		}
 		if (data && (data.message || data.title || data.error)) {
 			return String(data.message || data.title || data.error);
@@ -158,6 +171,9 @@
 					bodyFormData.append("description", document.getElementById("description").value);
 					bodyFormData.append("assetTypeId", assetTypeId);
 					bodyFormData.append("genre", document.getElementById("assetgenre").value);
+					// Send all boolean fields explicitly so multipart model binding
+					// does not depend on missing-checkbox defaults.
+					bodyFormData.append("isForSale", document.getElementById("is_for_sale").checked ? "true" : "false");
 					const price = document.getElementById("price").value.trim();
 					if (price !== "") bodyFormData.append("price", price);
 					let offsaleTime = document.getElementById("offsale-time").value;
@@ -180,7 +196,6 @@
 					if (maxCopies !== "") {
 						bodyFormData.append("maxCopies", maxCopies);
 					}
-					bodyFormData.append("isForSale", document.getElementById("is_for_sale").checked ? "true" : "false");
 					if (uploadFile) {
 						bodyFormData.append("rbxm", uploadFile);
 					}
