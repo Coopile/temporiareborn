@@ -4,7 +4,7 @@ import { getBaseUrl } from "../../lib/request";
 import { reportImageFail } from "../../services/metrics";
 import thumbnailStore from "../../stores/thumbnailStore";
 
-const PLACEHOLDER_IMAGE = "/img/empty.png";
+const PLACEHOLDER_IMAGE = "/img/profile-placeholder.svg";
 
 const useStyles = createUseStyles({
   image: {
@@ -36,7 +36,7 @@ const PlayerImage = (props) => {
     if (props.url) {
       return
     }
-    setImage(thumbs.getUserThumbnail(props.id, '420x420'));
+    setImage(thumbs.getUserThumbnail(props.id, '420x420') || PLACEHOLDER_IMAGE);
   }, [thumbs.thumbnails]);
 
   return <img className={s.image} src={image} alt={props.name} onError={(e) => {
