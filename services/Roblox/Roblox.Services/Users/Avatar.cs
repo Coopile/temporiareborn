@@ -619,7 +619,9 @@ public class AvatarService : ServiceBase, IService
             await thumbnailStream.CopyToAsync(thumbnailMemory, cancellation.Token);
             thumbnailResult = Convert.ToBase64String(thumbnailMemory.ToArray());
         }
-        // Write the files
+        // Write the files. Only publish the URLs after both objects have been saved.
+        var headshotSaved = false;
+        var thumbnailSaved = false;
         // Write the headshot first
         try
         {
@@ -630,10 +632,11 @@ public class AvatarService : ServiceBase, IService
                 await SupabaseStorage.UploadAsync("thumbnails/" + filename, BinaryData, "image/png");
             else
                 await File.WriteAllBytesAsync($"{Configuration.ThumbnailsDirectory}{filename}", BinaryData);
+            headshotSaved = true;
         }
         catch (Exception e)
         {
-            Console.WriteLine($"[RewrittenRCC]: Failed to save thumbnail: {e}");
+            Console.WriteLine($"[RewrittenRCC]: Failed to save headshot: {e}");
         }
         // Now thumbnail
         try
@@ -645,13 +648,17 @@ public class AvatarService : ServiceBase, IService
                 await SupabaseStorage.UploadAsync("thumbnails/" + filename, BinaryData, "image/png");
             else
                 await File.WriteAllBytesAsync($"{Configuration.ThumbnailsDirectory}{filename}", BinaryData);
+            thumbnailSaved = true;
         }
         catch (Exception e)
         {
             Console.WriteLine($"[RewrittenRCC]: Failed to save thumbnail: {e}");
         }
-        // Finally, update the avatar thumbnail
-        await UpdateUserAvatarImages(userId, headshotUrl, thumbnailUrl);
+        // Never store URLs for avatar images that were not successfully saved.
+        if (headshotSaved && thumbnailSaved)
+            await UpdateUserAvatarImages(userId, headshotUrl, thumbnailUrl);
+        else
+            await UpdateUserAvatarImages(userId, null, null);
     }
 
     public bool IsThreadSafe()
