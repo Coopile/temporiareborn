@@ -18,6 +18,10 @@ public class GameServerV2ConfigEntry
 public static class Configuration
 {
     public static string CdnBaseUrl { get; set; }
+    // Supabase Storage is optional; when configured, uploaded files are stored outside Render's ephemeral filesystem.
+    public static string SupabaseUrl { get; set; } = string.Empty;
+    public static string SupabaseServiceRoleKey { get; set; } = string.Empty;
+    public static string SupabaseStorageBucket { get; set; } = "temporia-assets";
     public static string StorageDirectory { get; set; }
     public static string AssetDirectory { get; set; }
     public static string PublicDirectory { get; set; }
