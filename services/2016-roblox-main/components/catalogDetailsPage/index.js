@@ -179,7 +179,7 @@ const CatalogDetails = props => {
           <div className='col-12'>
             <div className='row'>
               <div className='col-12 col-md-6 col-lg-5'>
-                <ItemImage id={details.id} name={details.name}/>
+                <ItemImage id={details.id} name={details.name} assetType={details.assetType}/>
                 {isLimitedUnique && <LimitedUniqueOverlay/> || isLimited && <LimitedOverlay/> || null}
               </div>
               <div className='col-12 col-md-6 col-lg-4'>
