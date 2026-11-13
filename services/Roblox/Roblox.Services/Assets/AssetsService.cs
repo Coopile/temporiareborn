@@ -1004,7 +1004,17 @@ public class AssetsService : ServiceBase, IService
 
         if (!disableRender)
         {
-            RenderAsset(assetId, assetType);
+            // Image-backed assets do not need the renderer. Generate their thumbnails
+            // from the uploaded image before returning, so the API cannot report a
+            // successful upload while the thumbnail is still missing.
+            if (assetType is Type.Image or Type.Decal or Type.Face or Type.TeeShirt)
+            {
+                await CreateRawImageThumbnail(assetId);
+            }
+            else
+            {
+                RenderAsset(assetId, assetType);
+            }
         }
 
         return new CreateResponse()
