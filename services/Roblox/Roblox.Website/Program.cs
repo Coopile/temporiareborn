@@ -107,6 +107,18 @@ if (string.IsNullOrWhiteSpace(redisConnectionString) ||
 Roblox.Services.Cache.Configure(redisConnectionString);
 // Config
 Roblox.Configuration.CdnBaseUrl = configuration.GetSection("CdnBaseUrl").Value;
+Roblox.Configuration.SupabaseUrl = configuration["SUPABASE_URL"] ?? string.Empty;
+Roblox.Configuration.SupabaseServiceRoleKey = configuration["SUPABASE_SERVICE_ROLE_KEY"] ?? string.Empty;
+Roblox.Configuration.SupabaseStorageBucket = configuration["SUPABASE_STORAGE_BUCKET"] ?? "temporia-assets";
+if (string.IsNullOrWhiteSpace(Roblox.Configuration.SupabaseUrl) !=
+    string.IsNullOrWhiteSpace(Roblox.Configuration.SupabaseServiceRoleKey))
+{
+    throw new InvalidOperationException("Set both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to enable persistent Supabase Storage.");
+}
+if (!string.IsNullOrWhiteSpace(Roblox.Configuration.SupabaseUrl))
+{
+    Console.WriteLine("[Storage] Supabase Storage is enabled. Bucket = " + Roblox.Configuration.SupabaseStorageBucket);
+}
 Roblox.Configuration.AssetDirectory = configuration.GetSection("Directories:Asset").Value;
 Roblox.Configuration.StorageDirectory = configuration.GetSection("Directories:Storage").Value;
 Roblox.Configuration.ThumbnailsDirectory = configuration.GetSection("Directories:Thumbnails").Value;
