@@ -72,7 +72,7 @@ public class ReportAbuse : RobloxPageModel
         }
 
         if (!string.IsNullOrEmpty(normalizedTargetId) &&
-            !Regex.IsMatch(normalizedTargetId, @"^\\d+$"))
+            !Regex.IsMatch(normalizedTargetId, @"^\d+$"))
         {
             failureMessage = "Invalid report target ID.";
             return;
