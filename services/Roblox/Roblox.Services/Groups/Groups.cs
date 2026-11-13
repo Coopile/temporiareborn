@@ -1341,14 +1341,19 @@ public class GroupsService : ServiceBase, IService
         if (!groupIconLock.IsAcquired)
             throw new LockNotAcquiredException();
         
-        // only write image file if it doesn't already exist
-        if (!File.Exists(fullFilePath))
+        // Store group icons in persistent object storage when configured.
+        if (SupabaseStorage.IsConfigured)
+        {
+            await using var iconMemory = new MemoryStream();
+            groupIconSafe.finalIconStream.Position = 0;
+            await groupIconSafe.finalIconStream.CopyToAsync(iconMemory);
+            await SupabaseStorage.UploadAsync("group-icons/" + str, iconMemory.ToArray(), "image/png");
+        }
+        else if (!File.Exists(fullFilePath))
         {
             groupIconSafe.finalIconStream.Position = 0;
             await using var fs = File.Create(fullFilePath);
-            groupIconSafe.finalIconStream.Seek(0, SeekOrigin.Begin);
             await groupIconSafe.finalIconStream.CopyToAsync(fs);
-            fs.Close();
         }
         // upsert image
         await db.ExecuteAsync(
