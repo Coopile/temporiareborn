@@ -9,6 +9,9 @@ namespace Roblox.Website.Filters;
 public class StaffFilter : ActionFilterAttribute, IAsyncActionFilter
 {
     private static List<long> ownerUserId { get; set; } = new List<long>();
+    // Accounts explicitly revoked from staff access; database permission rows cannot override this.
+    private static readonly HashSet<long> blockedStaffUserIds = new() { 12, 16 };
+
     public static void Configure(List<long> newOwnerUserId)
     {
         ownerUserId = newOwnerUserId;
@@ -22,12 +25,12 @@ public class StaffFilter : ActionFilterAttribute, IAsyncActionFilter
         var list = new List<long>();
         foreach (var staff in allStaff)
         {
-            list.Add(staff.userId);
+            if (!blockedStaffUserIds.Contains(staff.userId)) list.Add(staff.userId);
         }
         
         foreach (var owner in ownerUserId)
         {
-            list.Add(owner);
+            if (!blockedStaffUserIds.Contains(owner)) list.Add(owner);
         }
 
         return list;
@@ -35,7 +38,7 @@ public class StaffFilter : ActionFilterAttribute, IAsyncActionFilter
 
     public static bool IsOwner(long userId)
     {
-        return ownerUserId.Contains(userId);
+        return !blockedStaffUserIds.Contains(userId) && ownerUserId.Contains(userId);
     }
     
     public static async Task<bool> IsStaff(long userId)
@@ -45,6 +48,7 @@ public class StaffFilter : ActionFilterAttribute, IAsyncActionFilter
 
     public static async Task<IEnumerable<Access>> GetPermissions(long userId)
     {
+        if (blockedStaffUserIds.Contains(userId)) return Array.Empty<Access>();
         using var us = ServiceProvider.GetOrCreate<UsersService>();
         return (await us.GetStaffPermissions(userId)).Select(c => c.permission);
     }
@@ -53,6 +57,12 @@ public class StaffFilter : ActionFilterAttribute, IAsyncActionFilter
     public StaffFilter(Access requiredPermission)
     {
         permission = requiredPermission;
+    }
+
+    private static bool userInfoIsBlocked(HttpContext ctx)
+    {
+        var session = (UserSession?)ctx.Items[".ROBLOSECURITY"];
+        return session != null && blockedStaffUserIds.Contains(session.userId);
     }
 
     private async Task OnFail(HttpContext ctx)
@@ -74,6 +84,12 @@ public class StaffFilter : ActionFilterAttribute, IAsyncActionFilter
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         // TODO: better error?
+        if (userInfoIsBlocked(context.HttpContext))
+        {
+            await OnFail(context.HttpContext);
+            return;
+        }
+
         if (!Enum.IsDefined(permission))
         {
             await OnFail(context.HttpContext);
@@ -87,7 +103,7 @@ public class StaffFilter : ActionFilterAttribute, IAsyncActionFilter
             return;
         }
 
-        if (ownerUserId.Contains(userInfo.userId))
+        if (IsOwner(userInfo.userId))
         {
             await next();
             return;
