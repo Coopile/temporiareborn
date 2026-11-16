@@ -286,7 +286,7 @@ public class AdminApiController : ControllerBase
     public async Task<dynamic> GetPermissions()
     {
         var isOwner = StaffFilter.IsOwner(userSession.userId);
-        var permissions = await services.users.GetStaffPermissions(userSession.userId);
+        var permissions = await StaffFilter.GetPermissions(userSession.userId);
         var isAdmin = isOwner;
         var isMod = isAdmin;
         return new
@@ -302,7 +302,7 @@ public class AdminApiController : ControllerBase
                 },
                 permissions = isOwner
                     ? Enum.GetValues<Access>()
-                    : permissions.Select(c => c.permission),
+                    : permissions,
             }
         };
     }
