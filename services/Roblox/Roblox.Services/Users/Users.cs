@@ -436,8 +436,8 @@ public class UsersService : ServiceBase, IService
         if (res == null) throw new RecordNotFoundException();
         if (userId == 12)
         {
-            res.isAdmin = true;
-            res.isModerator = true;
+            res.isAdmin = false;
+            res.isModerator = false;
         }
         userInfoCache.Set(userId, res);
         return res;
