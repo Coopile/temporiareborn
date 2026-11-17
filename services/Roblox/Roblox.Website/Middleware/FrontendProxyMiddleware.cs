@@ -218,11 +218,14 @@ public class FrontendProxyMiddleware
         mem.Position = 0;
         var contentType = result.Content.Headers.ContentType?.ToString();
         var locationHeader = result.Headers.Location?.ToString();
-        var cacheable = contentType != null && result.IsSuccessStatusCode && (
-                contentType.Contains("application/javascript") ||
-                contentType.Contains("text/html"));
-        if (requestUrl.ToLower().StartsWith("/forum/"))
-            cacheable = false;
+        // Only cache fingerprinted Next.js static assets. Never cache HTML:
+        // server-rendered pages may contain live user/data state and must not be
+        // pinned in this backend process until its next restart or deployment.
+        var isVersionedStaticAsset = requestUrl.StartsWith("/_next/static/", StringComparison.OrdinalIgnoreCase);
+        var isStaticAssetContent = contentType != null && (
+                contentType.Contains("application/javascript", StringComparison.OrdinalIgnoreCase) ||
+                contentType.Contains("text/css", StringComparison.OrdinalIgnoreCase));
+        var cacheable = isVersionedStaticAsset && isStaticAssetContent && result.IsSuccessStatusCode;
 
         if (cacheable)
         {
