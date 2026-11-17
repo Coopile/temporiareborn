@@ -3,6 +3,8 @@ local userId = 65789275746246;
 local mode = "R6";
 local baseURL = "http://localhost";
 local uploadURL = "UPLOAD_URL_HERE";
+print("[debug] avatar baseURL", baseURL)
+print("[debug] avatar uploadURL", uploadURL)
 local ScriptContext = game:GetService("ScriptContext");
 local Lighting = game:GetService('Lighting');
 local RunService = game:GetService('RunService');
