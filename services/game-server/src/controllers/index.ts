@@ -759,7 +759,7 @@ export default class CommandHandler extends StdExceptions {
 			url: 'http://localhost:' + rcc.rccReference.port + '/',
 			headers: {
 				'Content-Type': 'text/xml; charset=utf-8',
-				'SOAPAction': 'http://roblox.com/BatchJobEx',
+				'SOAPAction': 'http://economysimulator.com/BatchJobEx',
 			},
 			data: job.request,
 			timeout: 2 * 60 * 1000,
