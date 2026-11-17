@@ -3,6 +3,8 @@ local jobId = "InsertJobIdHere";
 local mode = "R6";
 local baseURL = "http://localhost";
 local uploadURL = "UPLOAD_URL_HERE";
+print("[debug] game thumbnail baseURL", baseURL)
+print("[debug] game thumbnail uploadURL", uploadURL)
 local ScriptContext = game:GetService("ScriptContext");
 local Lighting = game:GetService('Lighting');
 local RunService = game:GetService('RunService');
