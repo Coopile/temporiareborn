@@ -3,6 +3,8 @@ local userId = 65789275746246;
 local mode = 'R6'
 local baseURL = "http://localhost";
 local uploadURL = "UPLOAD_URL_HERE";
+print("[debug] headshot baseURL", baseURL)
+print("[debug] headshot uploadURL", uploadURL)
 
 local function applyMesh(Player, children, limb)
     local ok, msg = pcall(function() 
@@ -216,9 +218,16 @@ end
 	end
 	local positionOffset = player.Character.Head.CFrame + (CFrame.Angles(0, yAngle, 0).lookVector.unit * 3) -- Position vector offset from head
 
-	local camera = game.Workspace.CurrentCamera;-- Instance.new("Camera", player.Character)
-	-- camera.Name = "ThumbnailCamera"
-	camera.CameraType = Enum.CameraType.Scriptable
+
+        local camera = game.Workspace.CurrentCamera
+        if not camera then
+            camera = Instance.new("Camera")
+            camera.Name = "ThumbnailCamera"
+            camera.Parent = game.Workspace
+            game.Workspace.CurrentCamera = camera
+            print("[debug] created missing ThumbnailCamera")
+        end
+        camera.CameraType = Enum.CameraType.Scriptable
 	camera.CoordinateFrame = CFrame.new(positionOffset.p, viewOffset.p)
 	camera.FieldOfView = baseHatZoom + (maxHatZoom - baseHatZoom) * maxDimension
     print("cam fov",camera.FieldOfView)
@@ -246,14 +255,20 @@ end
 
         local avatarEncoded = ThumbnailGenerator:Click('png', _X_RES_, _Y_RES_, true, true)
         print("[debug] [player/headshot] send post request containing avatar")
-        HttpService:PostAsync(uploadURL, HttpService:JSONEncode({
+
+        local postOk, postResult = pcall(function()
+            return HttpService:PostAsync(uploadURL, HttpService:JSONEncode({
                 ['thumbnail'] = avatarEncoded,
                 ['userId'] = userId,
                 ['accessKey'] = "AccessKey",
                 ['type'] = "PlayerHeadshot",
                 ['jobId'] = jobId,
-        }), Enum.HttpContentType.TextPlain)
-        print("[debug] post over")
+            }), Enum.HttpContentType.TextPlain)
+        end)
+        print("[debug] post over", postOk, postResult)
+        if not postOk then
+            error("Headshot upload failed: " .. tostring(postResult))
+        end
     end
 
     local ok, data = pcall(function()
