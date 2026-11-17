@@ -407,6 +407,7 @@ export default class CommandHandler extends StdExceptions {
 			url: 'http://localhost:' + game.rccReference.port + '/',
 			headers: {
 				'Content-Type': 'text/xml; charset=utf-8',
+				'SOAPAction': 'http://economysimulator.com/BatchJobEx',
 			},
 			data: job.request,
 			timeout: 2 * 60 * 1000,
@@ -431,7 +432,7 @@ export default class CommandHandler extends StdExceptions {
 		const xml = `<?xml version="1.0" encoding="utf-8"?>
 <soap:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
   <soap:Body>
-    <BatchJobEx xmlns="http://roblox.com/">
+    <BatchJobEx xmlns="http://economysimulator.com/">
         <job>
             <id>${jobId}</id>
             <expirationInSeconds>43200</expirationInSeconds>
@@ -461,7 +462,7 @@ export default class CommandHandler extends StdExceptions {
 		const xml = `<?xml version="1.0" encoding="utf-8"?>
 <soap:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
   <soap:Body>
-    <CloseJob xmlns="http://roblox.com/" jobID="${jobId}">
+    <CloseJob xmlns="http://economysimulator.com/" jobID="${jobId}">
 		<jobID>${jobId}</jobID>
         <job>
             <id>${jobId}</id>
@@ -491,6 +492,9 @@ export default class CommandHandler extends StdExceptions {
 				url: 'http://localhost:' + port + '/',
 				headers: {
 					'Content-Type': 'text/xml; charset=utf-8',
+					'SOAPAction': jobRequest.request.includes('<CloseJob')
+						? 'http://economysimulator.com/CloseJob'
+						: 'http://economysimulator.com/BatchJobEx',
 				},
 				data: jobRequest.request,
 				timeout: timeout,
