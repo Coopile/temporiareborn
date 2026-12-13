@@ -1,33 +1,33 @@
-/* Temporia theme — green 2016-inspired skin */
+/* Clask theme — black and yellow 2016-inspired skin */
 :root {
-  --temporia-green: #278447;
-  --temporia-green-dark: #1f6d38;
-  --temporia-green-deep: #18562d;
-  --temporia-green-soft: #eaf5ed;
-  --temporia-border: #d9e7dc;
-  --temporia-text: #26352a;
-  --bs-primary: #278447;
-  --bs-link-color: #267a43;
-  --bs-link-hover-color: #18562d;
+  --temporia-green: #f2c400;
+  --temporia-green-dark: #c49b00;
+  --temporia-green-deep: #927300;
+  --temporia-green-soft: #fff8d8;
+  --temporia-border: #e7dfb8;
+  --temporia-text: #222222;
+  --bs-primary: #f2c400;
+  --bs-link-color: #b18a00;
+  --bs-link-hover-color: #927300;
 }
 
 html, body {
-  background-color: #f6f9f6 !important;
+  background-color: #f7f7f7 !important;
   color: var(--temporia-text);
 }
 
 html a, p > a, a, .fake-link {
-  color: #267a43;
+  color: #b18a00;
 }
 html a:hover, p > a:hover, a:hover, .fake-link:hover {
-  color: #18562d;
+  color: #927300;
 }
 
 /* Site header */
 .navbar-wrapper-main .navbar.fixed-top {
-  background: #278447 !important;
-  border-bottom: 3px solid #18562d;
-  box-shadow: 0 2px 9px rgba(20, 61, 34, .18);
+  background: #f2c400 !important;
+  border-bottom: 3px solid #927300;
+  box-shadow: 0 2px 9px rgba(0, 0, 0, .22);
 }
 .navbar-wrapper-main .navbar .nav-link,
 .navbar-wrapper-main .navbar a,
@@ -66,7 +66,7 @@ html a:hover, p > a:hover, a:hover, .fake-link:hover {
   width: 30px;
   height: 30px;
   border-radius: 7px;
-  color: #1f6d38;
+  color: #c49b00;
   background: #f1fff4;
   border: 1px solid rgba(255,255,255,.72);
   font-size: 20px;
@@ -77,20 +77,20 @@ html a:hover, p > a:hover, a:hover, .fake-link:hover {
 
 /* Green primary actions and form focus states */
 .btn-primary, .btn-success {
-  --bs-btn-bg: #278447;
-  --bs-btn-border-color: #1f6d38;
-  --bs-btn-hover-bg: #1f6d38;
-  --bs-btn-hover-border-color: #18562d;
-  --bs-btn-active-bg: #18562d;
-  --bs-btn-active-border-color: #124323;
-  background-color: #278447;
-  border-color: #1f6d38;
+  --bs-btn-bg: #f2c400;
+  --bs-btn-border-color: #c49b00;
+  --bs-btn-hover-bg: #c49b00;
+  --bs-btn-hover-border-color: #927300;
+  --bs-btn-active-bg: #927300;
+  --bs-btn-active-border-color: #705800;
+  background-color: #f2c400;
+  border-color: #c49b00;
 }
-.btn-primary:hover, .btn-success:hover { background-color: #1f6d38; border-color: #18562d; }
+.btn-primary:hover, .btn-success:hover { background-color: #c49b00; border-color: #927300; }
 .form-control:focus, input:focus, textarea:focus, select:focus {
-  border-color: #76b68a !important;
-  box-shadow: 0 0 0 .2rem rgba(39,132,71,.16) !important;
-  outline-color: #76b68a;
+  border-color: #e3bd21 !important;
+  box-shadow: 0 0 0 .2rem rgba(242,196,0,.20) !important;
+  outline-color: #e3bd21;
 }
 
 /* Page surfaces */
@@ -119,7 +119,7 @@ footer { margin-top: 24px; }
 }
 
 
-/* Temporia layout corrections: stable spacing at desktop and mobile widths. */
+/* Clask layout corrections: stable spacing at desktop and mobile widths. */
 .temporia-nav-layout {
   display: flex !important;
   align-items: center;
@@ -192,7 +192,7 @@ footer { margin-top: 24px; }
   background: #fff;
   border: 1px solid var(--temporia-border);
   border-radius: 10px;
-  box-shadow: 0 5px 20px rgba(24, 86, 45, .07);
+  box-shadow: 0 5px 20px rgba(0, 0, 0, .07);
 }
 .temporia-login-page .divider-right {
   border-right: 1px solid #dce8df;
@@ -200,7 +200,7 @@ footer { margin-top: 24px; }
 }
 .temporia-login-page .divider-right h1 {
   margin: 0 0 22px;
-  color: #26352a;
+  color: #222222;
   font-size: 32px;
   font-weight: 600;
 }
@@ -272,7 +272,7 @@ footer { margin-top: 24px; }
 }
 
 
-/* Temporia motion system: quick transitions that preserve the classic layout. */
+/* Clask motion system: quick transitions that preserve the classic layout. */
 @keyframes temporiaPageEnter {
   from { opacity: 0; transform: translateY(7px); }
   to { opacity: 1; transform: translateY(0); }
@@ -288,7 +288,7 @@ a, button, .btn, .card, .dropdown-menu, .form-control, .temporia-brand, .tempori
 }
 .btn:hover, button.btn:hover { transform: translateY(-1px); }
 .card { transition: box-shadow 180ms ease, transform 180ms ease; }
-.card:hover { box-shadow: 0 7px 22px rgba(24,86,45,.09); }
+.card:hover { box-shadow: 0 7px 22px rgba(0,0,0,.09); }
 .temporia-mobile-menu {
   display: inline-flex !important;
   align-items: center;
