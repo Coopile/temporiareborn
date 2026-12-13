@@ -1,35 +1,26 @@
 import { createUseStyles } from "react-jss";
 
 const useLogoStyles = createUseStyles({
-  imgDesktop: {
-    width: "156px",
-    height: "34px",
-    color: "#fff",
-    fontSize: "24px",
-    lineHeight: "34px",
-    letterSpacing: "1.8px",
-    fontWeight: 900,
+  logo: {
     display: "block",
-    whiteSpace: "nowrap",
+    width: "132px",
+    height: "44px",
+    objectFit: "contain",
   },
-  imgMobile: {
-    width: "34px",
-    height: "34px",
+  mobileLogo: {
     display: "none",
-    color: "#fff",
-    fontSize: "23px",
-    lineHeight: "34px",
-    fontWeight: 900,
+    width: "64px",
+    height: "30px",
+    objectFit: "contain",
   },
-  imgMobileWrapper: { marginLeft: "0" },
   brandLink: {
     display: "inline-flex",
     alignItems: "center",
     color: "inherit",
     textDecoration: "none",
     flex: "0 0 auto",
-    "&:hover": { color: "inherit", textDecoration: "none" },
-    "&:focus-visible": { outline: "2px solid #fff", outlineOffset: "3px", borderRadius: "2px" },
+    "&:hover": { opacity: 0.92, textDecoration: "none" },
+    "&:focus-visible": { outline: "2px solid #f2c400", outlineOffset: "3px", borderRadius: "2px" },
   },
   col: {
     maxWidth: "none",
@@ -40,19 +31,17 @@ const useLogoStyles = createUseStyles({
     flex: "0 0 auto",
   },
   "@media(max-width: 991px)": {
-    imgDesktop: { display: "none" },
-    imgMobile: { display: "block" },
-    col: { gap: "8px" },
+    logo: { display: "none" },
+    mobileLogo: { display: "block" },
   },
 });
 
 const Logo = () => {
   const s = useLogoStyles();
-
   return <div className={s.col + " col-auto"}>
-    <a className={s.brandLink} href="/" aria-label="Temporia home">
-      <span className={s.imgDesktop}>TEMPORIA</span>
-      <span className={s.imgMobileWrapper}><span className={s.imgMobile}>T</span></span>
+    <a className={s.brandLink} href="/" aria-label="Clask home">
+      <img className={s.logo} src="/img/clask-logo.svg" alt="Clask" />
+      <img className={s.mobileLogo} src="/img/clask-logo.svg" alt="Clask" />
     </a>
   </div>;
 };
