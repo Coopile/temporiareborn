@@ -50,7 +50,7 @@ function RobloxApp({ Component, pageProps }) {
     <Head>
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin={''} />
-      <title>{pageProps.title ? `${pageProps.title} | Temporia` : 'Temporia'}</title>
+      <title>{pageProps.title ? `${pageProps.title} | Clask` : 'Clask'}</title>
       <link rel='icon' type="image/vnd.microsoft.icon" href='/favicon.ico' />
       <meta name='viewport' content='width=device-width, initial-scale=1' />
     </Head>
@@ -63,7 +63,7 @@ function RobloxApp({ Component, pageProps }) {
       <AuthenticatedContent>
         <GlobalAlert />
         <MainWrapper>
-          {getFlag('clientSideRenderingEnabled', false) ? <NextNProgress options={{showSpinner: false}} color='#278447' height={2} /> : null}
+          {getFlag('clientSideRenderingEnabled', false) ? <NextNProgress options={{showSpinner: false}} color='#f2c400' height={2} /> : null}
           <ThumbnailStore.Provider>
             <Component {...pageProps} />
             <Chat />
